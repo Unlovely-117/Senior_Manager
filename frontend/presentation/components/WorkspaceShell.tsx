@@ -36,7 +36,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     return (
         <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
             <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:items-start md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                <aside className="shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:sticky md:top-5 md:flex md:h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:h-[calc(100vh-3rem)] lg:w-64">
+                <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:top-5 md:flex md:h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:h-[calc(100vh-3rem)] lg:w-64">
                     <div className="flex items-center justify-between px-5 py-4 md:px-6 md:pb-2 md:pt-6">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white shadow-inner ring-1 ring-white/20">
@@ -101,7 +101,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 </aside>
 
                 <main className="flex min-w-0 flex-1 flex-col">
-                    <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 px-5 py-4 shadow-sm shadow-slate-900/[0.03] md:mx-0 md:rounded-[22px] md:px-6">
+                    <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/95 px-5 py-4 shadow-sm shadow-slate-900/[0.05] backdrop-blur-md md:sticky md:top-5 md:z-20 md:mx-0 md:rounded-[22px] md:px-6 lg:top-6">
                         {themeButton}
                         <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">
