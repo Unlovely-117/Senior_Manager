@@ -34,7 +34,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         .toLocaleUpperCase();
 
     return (
-        <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
+        <div className="min-h-screen overflow-x-hidden bg-[#f2f7f7] text-slate-900">
             <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:items-start md:gap-5 md:p-5 lg:gap-6 lg:p-6">
                 <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:top-5 md:flex md:min-h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:min-h-[calc(100vh-3rem)] lg:w-64">
                     <div className="flex items-center justify-between px-5 py-3.5 md:px-5 md:pb-1 md:pt-4">
@@ -101,7 +101,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 </aside>
 
                 <main className="flex min-w-0 flex-1 flex-col">
-                    <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/95 px-5 py-4 shadow-sm shadow-slate-900/[0.05] backdrop-blur-md md:sticky md:top-5 md:z-20 md:mx-0 md:rounded-[22px] md:px-6 lg:top-6">
+                    <header className="mx-3 flex items-center justify-between gap-2.5 rounded-2xl border border-white bg-white/95 px-3.5 py-3 shadow-sm shadow-slate-900/[0.05] backdrop-blur-md sm:mx-4 sm:gap-4 sm:px-5 sm:py-4 md:sticky md:top-5 md:z-20 md:mx-0 md:rounded-[22px] md:px-6 lg:top-6">
                         {themeButton}
                         <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">

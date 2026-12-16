@@ -275,7 +275,39 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                 {isLoading ? (
                     <p className="p-10 text-center text-sm text-gray-500">Cargando usuarios…</p>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                        <div className="divide-y divide-gray-100 md:hidden">
+                            {filteredUsers.map((user) => {
+                                const isCurrentUser = user.email.toLocaleLowerCase() === currentUserEmail.toLocaleLowerCase();
+                                return (
+                                    <article key={user.email} className="space-y-3 p-4">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="font-semibold text-gray-900">{user.name}{isCurrentUser && <span className="ml-2 text-xs font-medium text-[#0d7377]">Tú</span>}</p>
+                                                <p className="truncate text-xs text-gray-500">{user.email}</p>
+                                                <p className="mt-1 text-xs text-gray-600">{user.role === 'admin' ? 'Administrador' : user.role === 'caregiver' ? 'Cuidador' : 'Profesional'}</p>
+                                            </div>
+                                            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${user.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                                                {user.active ? 'Activo' : 'Inactivo'}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            <button type="button" disabled={isCurrentUser} onClick={() => openEditForm(user)} className="min-h-[40px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#0d7377] disabled:opacity-45">Editar</button>
+                                            <button
+                                                type="button"
+                                                disabled={isCurrentUser || statusUpdatingEmail !== null}
+                                                onClick={() => void toggleStatus(user)}
+                                                className={`min-h-[40px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold disabled:opacity-45 ${user.active ? 'text-amber-800' : 'text-emerald-800'}`}
+                                            >
+                                                {statusUpdatingEmail === user.email ? 'Actualizando...' : user.active ? 'Desactivar acceso' : 'Activar acceso'}
+                                            </button>
+                                            <button type="button" disabled={isCurrentUser} onClick={() => void removeUser(user)} className="min-h-[40px] rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 disabled:opacity-45">Eliminar</button>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                        <div className="hidden overflow-x-auto md:block">
                         <table className="min-w-full divide-y divide-gray-100 text-left text-sm">
                             <thead className="bg-gray-50/80 text-[11px] uppercase tracking-wider text-gray-500">
                                 <tr>
@@ -300,7 +332,8 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                                                     {user.active ? 'Activo' : 'Inactivo'}
                                                 </span>
                                             </td>
-                                            <td className="space-x-3 whitespace-nowrap px-5 py-4">
+                                            <td className="px-5 py-4">
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                                 <button type="button" disabled={isCurrentUser} onClick={() => openEditForm(user)} className="font-semibold text-[#0d7377] hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Editar</button>
                                                 <button
                                                     type="button"
@@ -313,6 +346,7 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                                                     {statusUpdatingEmail === user.email ? 'Actualizando...' : user.active ? 'Desactivar acceso' : 'Activar acceso'}
                                                 </button>
                                                 <button type="button" disabled={isCurrentUser} onClick={() => void removeUser(user)} className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Eliminar</button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -322,7 +356,8 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                                 )}
                             </tbody>
                         </table>
-                    </div>
+                        </div>
+                    </>
                 )}
                 <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-400">Los cambios se guardan en el backend. Para proteger el acceso, no puedes modificar ni eliminar tu propia cuenta desde aquí.</p>
             </div>
