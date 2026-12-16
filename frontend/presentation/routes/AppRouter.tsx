@@ -18,7 +18,7 @@ import { SessionsPage } from '../pages/SessionsPage';
 import { DailyCarePage } from '../pages/DailyCarePage';
 import { AdminAuditPage } from '../pages/AdminAuditPage';
 import { CaregiverMenu } from '../pages/CaregiverMenu';
-import { BrandMark } from '../components/BrandMark';
+import { WorkspaceShell } from '../components/WorkspaceShell';
 
 export const AppRouter: React.FC = () => {
     const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -276,12 +276,12 @@ export const AppRouter: React.FC = () => {
 
     if (!role) {
         return (
-            <main className="relative isolate min-h-screen overflow-x-hidden bg-[#f4f8f8] text-gray-900 md:h-screen md:min-h-0 md:overflow-hidden">
+            <main className="relative isolate min-h-screen overflow-x-hidden bg-[#f4f8f8] text-gray-900">
                 <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377]" />
                 <div className="absolute -right-28 top-24 -z-10 h-96 w-96 rounded-full border border-white/10" />
                 <div className="absolute -right-8 top-44 -z-10 h-56 w-56 rounded-full border border-white/10" />
 
-                <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-5 sm:px-8 md:h-full md:min-h-0">
+                <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-5 sm:px-8">
                     <header className="flex shrink-0 items-center justify-between py-4">
                         <div className="flex items-center gap-3 text-white">
                             {themeButton}
@@ -480,62 +480,18 @@ export const AppRouter: React.FC = () => {
         };
 
         return (
-            <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
-                <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                    <aside className="shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:flex md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
-                        <div className="flex items-center justify-between px-5 pb-2 pt-5 md:px-6 md:pb-0 md:pt-6">
-                            <div className="flex min-w-0 items-center gap-3">
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white shadow-inner ring-1 ring-white/20"><BrandMark className="h-7 w-7" /></div>
-                                <div className="min-w-0">
-                                    <h1 className="whitespace-nowrap text-[17px] font-bold leading-none tracking-normal">Senior<span className="text-teal-200">-Manage</span></h1>
-                                    <p className="mt-2 text-[11px] font-medium tracking-wide text-white/65">Gestión geriátrica</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="hidden px-6 pt-7 md:block">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-100/65">Espacio de trabajo</p>
-                            <p className="mt-1 text-sm font-semibold text-white/90">Administración</p>
-                        </div>
-                        <AdminMenu currentView={currentView} onSelectView={setCurrentView} />
-                        <div className="hidden border-t border-white/10 p-4 md:mt-auto md:block">
-                            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.08] p-3">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-sm font-bold text-teal-100" aria-hidden="true">
-                                    {session?.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toLocaleUpperCase()}
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-semibold text-white">{session?.name}</p>
-                                    <p className="truncate text-xs text-white/55">{session?.email}</p>
-                                </div>
-                            </div>
-                            <button type="button" onClick={() => void handleSignOut()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">
-                                <span aria-hidden="true" className="mr-2">↪</span> Cerrar sesión
-                            </button>
-                        </div>
-                    </aside>
-
-                    <main className="flex min-w-0 flex-1 flex-col">
-                        <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 px-5 py-4 shadow-sm shadow-slate-900/[0.03] md:mx-0 md:rounded-[22px] md:px-6">
-                            {themeButton}
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">Senior-Manage · Administración</p>
-                                <h2 className="mt-1 truncate text-lg font-bold tracking-tight text-[#102a36] sm:text-xl">{viewTitles[currentView] ?? 'Administración'}</h2>
-                                <p className="mt-1 hidden text-xs text-slate-500 sm:block">Hola, {session?.name}. Gestiona el equipo y la operación desde aquí.</p>
-                            </div>
-                            <button type="button" onClick={() => void handleSignOut()} className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-[#0d7377] md:hidden">
-                                Salir
-                            </button>
-                            <span className="hidden shrink-0 items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 sm:inline-flex">
-                                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                                Sesión activa
-                            </span>
-                        </header>
-                        <div className="min-h-0 flex-1">{renderCurrentView()}</div>
-                        <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">
-                            © 2026 Senior-Manage · Cuidado que conecta
-                        </footer>
-                    </main>
-                </div>
-            </div>
+            <WorkspaceShell
+                workspaceLabel="Administración"
+                pageTitle={viewTitles[currentView] ?? 'Administración'}
+                welcomeText={`Hola, ${session?.name ?? ''}. Gestiona el equipo y la operación desde aquí.`}
+                userName={session?.name ?? ''}
+                userEmail={session?.email ?? ''}
+                themeButton={themeButton}
+                menu={<AdminMenu currentView={currentView} onSelectView={setCurrentView} />}
+                onSignOut={() => void handleSignOut()}
+            >
+                {renderCurrentView()}
+            </WorkspaceShell>
         );
     }
 
@@ -546,37 +502,18 @@ export const AppRouter: React.FC = () => {
         };
 
         return (
-            <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
-                <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                    <aside className="shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:flex md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
-                        <div className="flex items-center justify-between px-5 pb-2 pt-5 md:px-6 md:pb-0 md:pt-6">
-                            <div className="flex min-w-0 items-center gap-3">
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20"><BrandMark className="h-7 w-7" /></div>
-                                <div className="min-w-0"><h1 className="whitespace-nowrap text-[17px] font-bold leading-none tracking-normal">Senior<span className="text-teal-200">-Manage</span></h1><p className="mt-2 text-[11px] font-medium tracking-wide text-white/65">Gestión geriátrica</p></div>
-                            </div>
-                        </div>
-                        <div className="hidden px-6 pt-7 md:block"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-100/65">Espacio de trabajo</p><p className="mt-1 text-sm font-semibold text-white/90">Cuidado diario</p></div>
-                        <CaregiverMenu currentView={currentView} onSelectView={setCurrentView} />
-                        <div className="hidden border-t border-white/10 p-4 md:mt-auto md:block">
-                            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.08] p-3">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-sm font-bold text-teal-100" aria-hidden="true">{session?.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toLocaleUpperCase()}</span>
-                                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{session?.name}</p><p className="truncate text-xs text-white/55">{session?.email}</p></div>
-                            </div>
-                            <button type="button" onClick={() => void handleSignOut()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">Cerrar sesión</button>
-                        </div>
-                    </aside>
-                    <main className="flex min-w-0 flex-1 flex-col">
-                        <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 px-5 py-4 shadow-sm shadow-slate-900/[0.03] md:mx-0 md:rounded-[22px] md:px-6">
-                            {themeButton}
-                            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">Senior-Manage · Cuidado diario</p><h2 className="mt-1 truncate text-lg font-bold tracking-tight text-[#102a36] sm:text-xl">{caregiverTitles[currentView] ?? 'Cuidado diario'}</h2><p className="mt-1 hidden text-xs text-slate-500 sm:block">Hola, {session?.name}. Registra signos vitales, medicamentos y bitácora.</p></div>
-                            <button type="button" onClick={() => void handleSignOut()} className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-[#0d7377] md:hidden">Salir</button>
-                            <span className="hidden shrink-0 items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 sm:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500" />Sesión activa</span>
-                        </header>
-                        <div className="min-h-0 flex-1">{renderCurrentView()}</div>
-                        <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">© 2026 Senior-Manage · Cuidado que conecta</footer>
-                    </main>
-                </div>
-            </div>
+            <WorkspaceShell
+                workspaceLabel="Cuidado diario"
+                pageTitle={caregiverTitles[currentView] ?? 'Cuidado diario'}
+                welcomeText={`Hola, ${session?.name ?? ''}. Registra signos vitales, medicamentos y bitácora.`}
+                userName={session?.name ?? ''}
+                userEmail={session?.email ?? ''}
+                themeButton={themeButton}
+                menu={<CaregiverMenu currentView={currentView} onSelectView={setCurrentView} />}
+                onSignOut={() => void handleSignOut()}
+            >
+                {renderCurrentView()}
+            </WorkspaceShell>
         );
     }
 
@@ -591,37 +528,18 @@ export const AppRouter: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
-            <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                <aside className="shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:flex md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
-                    <div className="flex items-center justify-between px-5 pb-2 pt-5 md:px-6 md:pb-0 md:pt-6">
-                        <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20"><BrandMark className="h-7 w-7" /></div>
-                            <div className="min-w-0"><h1 className="whitespace-nowrap text-[17px] font-bold leading-none tracking-normal">Senior<span className="text-teal-200">-Manage</span></h1><p className="mt-2 text-[11px] font-medium tracking-wide text-white/65">Gestión geriátrica</p></div>
-                        </div>
-                    </div>
-                    <div className="hidden px-6 pt-7 md:block"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-100/65">Espacio de trabajo</p><p className="mt-1 text-sm font-semibold text-white/90">Atención profesional</p></div>
-                    <ProfessionalMenu currentView={currentView} onSelectView={setCurrentView} />
-                    <div className="hidden border-t border-white/10 p-4 md:mt-auto md:block">
-                        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.08] p-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-sm font-bold text-teal-100" aria-hidden="true">{session?.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toLocaleUpperCase()}</span>
-                            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{session?.name}</p><p className="truncate text-xs text-white/55">{session?.email}</p></div>
-                        </div>
-                        <button type="button" onClick={() => void handleSignOut()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">Cerrar sesión</button>
-                    </div>
-                </aside>
-                <main className="flex min-w-0 flex-1 flex-col">
-                    <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 px-5 py-4 shadow-sm shadow-slate-900/[0.03] md:mx-0 md:rounded-[22px] md:px-6">
-                        {themeButton}
-                        <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">Senior-Manage · Atención profesional</p><h2 className="mt-1 truncate text-lg font-bold tracking-tight text-[#102a36] sm:text-xl">{professionalTitles[currentView] ?? 'Atención profesional'}</h2><p className="mt-1 hidden text-xs text-slate-500 sm:block">Hola, {session?.name}. Aquí tienes tu espacio de trabajo.</p></div>
-                        <button type="button" onClick={() => void handleSignOut()} className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-[#0d7377] md:hidden">Salir</button>
-                        <span className="hidden shrink-0 items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 sm:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500" />Sesión activa</span>
-                    </header>
-                    <div className="min-h-0 flex-1">{renderCurrentView()}</div>
-                    <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">© 2026 Senior-Manage · Cuidado que conecta</footer>
-                </main>
-            </div>
-        </div>
+        <WorkspaceShell
+            workspaceLabel="Atención profesional"
+            pageTitle={professionalTitles[currentView] ?? 'Atención profesional'}
+            welcomeText={`Hola, ${session?.name ?? ''}. Aquí tienes tu espacio de trabajo.`}
+            userName={session?.name ?? ''}
+            userEmail={session?.email ?? ''}
+            themeButton={themeButton}
+            menu={<ProfessionalMenu currentView={currentView} onSelectView={setCurrentView} />}
+            onSignOut={() => void handleSignOut()}
+        >
+            {renderCurrentView()}
+        </WorkspaceShell>
     );
 };
 

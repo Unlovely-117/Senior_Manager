@@ -20,7 +20,7 @@ const items = [
 ];
 
 export const AdminMenu: React.FC<AdminMenuProps> = ({ currentView, onSelectView }) => (
-    <nav aria-label="Menú de administración" className="flex gap-2 overflow-x-auto px-4 pb-4 md:flex-col md:overflow-visible md:px-4 md:py-6">
+    <nav aria-label="Menú de administración" className="grid grid-cols-1 gap-1.5 px-4 pb-4 sm:grid-cols-2 md:flex md:flex-col md:px-4 md:py-4">
         {items.map((item) => {
             const isActive = currentView === item.id;
             return (
@@ -29,10 +29,10 @@ export const AdminMenu: React.FC<AdminMenuProps> = ({ currentView, onSelectView 
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => onSelectView(item.id)}
-                    className={`group flex min-w-[132px] shrink-0 items-center gap-3 rounded-2xl px-3.5 py-3 text-left text-sm font-semibold transition md:min-w-0 ${
+                    className={`group flex min-h-[44px] items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
                         isActive
                             ? 'bg-white text-[#0b3545] shadow-lg shadow-slate-950/15'
-                            : 'text-white/75 hover:bg-white/10 hover:text-white'
+                            : 'text-white/80 hover:bg-white/10 hover:text-white'
                     }`}
                 >
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg transition ${

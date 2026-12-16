@@ -188,7 +188,7 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     };
 
     return (
-        <section className="mx-4 my-4 space-y-5 md:mx-0">
+        <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
             <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>

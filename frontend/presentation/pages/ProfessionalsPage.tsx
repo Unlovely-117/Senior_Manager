@@ -21,6 +21,7 @@ import {
     validateDigitsBounds,
     validateTextBounds,
 } from '../../domain/models/validation';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type ProfessionalForm = {
     name: string;
@@ -53,6 +54,7 @@ export const ProfessionalsPage: FC = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [reviewingDocument, setReviewingDocument] = useState<string | null>(null);
     const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+    const [pendingDelete, setPendingDelete] = useState<Professional | null>(null);
 
     const refreshProfessionals = async () => {
         setProfessionals(await listProfessionals());
@@ -264,13 +266,9 @@ export const ProfessionalsPage: FC = () => {
         }
     };
 
-    const removeProfessional = async (professional: Professional) => {
-        const confirmation = professional.accountLinked
-            ? professional.hasProfile
-                ? `¿Eliminar por completo a ${professional.name}? Se borrarán su ficha profesional y su cuenta de acceso.`
-                : `¿Eliminar la cuenta profesional de ${professional.name}?`
-            : `¿Eliminar la ficha profesional de ${professional.name}?`;
-        if (!window.confirm(confirmation)) {
+    const removeProfessional = async (professional: Professional, confirmed = false) => {
+        if (!confirmed) {
+            setPendingDelete(professional);
             return;
         }
         setRequestError('');
@@ -561,6 +559,26 @@ export const ProfessionalsPage: FC = () => {
                 )}
                 <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-400">Al eliminar un profesional vinculado, se borran tanto su ficha como su cuenta de acceso.</p>
             </div>
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                title="Eliminar profesional"
+                message={
+                    pendingDelete
+                        ? pendingDelete.accountLinked
+                            ? pendingDelete.hasProfile
+                                ? `¿Eliminar por completo a ${pendingDelete.name}? Se borrarán su ficha profesional y su cuenta de acceso.`
+                                : `¿Eliminar la cuenta profesional de ${pendingDelete.name}?`
+                            : `¿Eliminar la ficha profesional de ${pendingDelete.name}?`
+                        : ''
+                }
+                confirmLabel="Eliminar"
+                onCancel={() => setPendingDelete(null)}
+                onConfirm={() => {
+                    const target = pendingDelete;
+                    setPendingDelete(null);
+                    if (target) void removeProfessional(target, true);
+                }}
+            />
         </section>
     );
 };
