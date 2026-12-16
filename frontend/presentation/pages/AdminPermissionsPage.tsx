@@ -179,7 +179,42 @@ export const AdminPermissionsPage: FC = () => {
             {loading && <p role="status" className="text-sm text-gray-600">Consultando configuración de permisos...</p>}
 
             {!loading && !error && (
-                <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
+                <>
+                    <div className="space-y-3 md:hidden">
+                        {visiblePermissions.map((item) => {
+                            const key = `${item.module}/${item.operation}`;
+                            const decision = role === 'admin' ? true : (configured.get(key) ?? false);
+                            return (
+                                <article key={key} className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-[#0d7377]">{item.moduleLabel}</p>
+                                        <p className="mt-0.5 text-sm font-medium text-gray-800">{item.operationLabel}</p>
+                                        <p className="mt-0.5 text-[11px] text-gray-400">{key}</p>
+                                    </div>
+                                    <div className="shrink-0">
+                                        {role === 'admin' ? (
+                                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                                                Siempre activo
+                                            </span>
+                                        ) : (
+                                            <label className="inline-flex cursor-pointer items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    className="peer sr-only"
+                                                    checked={decision}
+                                                    disabled={savingKey !== ''}
+                                                    onChange={(event) => void updatePermission(item.module, item.operation, event.target.checked)}
+                                                    aria-label={`${decision ? 'Desactivar' : 'Activar'} ${item.operationLabel} en ${item.moduleLabel}`}
+                                                />
+                                                <span aria-hidden="true" className="relative h-6 w-11 rounded-full bg-slate-300 transition peer-checked:bg-teal-600 peer-focus-visible:ring-4 peer-focus-visible:ring-teal-200 peer-disabled:opacity-50 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+                                            </label>
+                                        )}
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                    <div className="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm md:block">
                     <table className="min-w-full divide-y divide-gray-100 text-left text-sm">
                         <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                             <tr>
@@ -237,7 +272,8 @@ export const AdminPermissionsPage: FC = () => {
                             })}
                         </tbody>
                     </table>
-                </div>
+                    </div>
+                </>
             )}
 
             <p className="text-xs leading-5 text-gray-500">

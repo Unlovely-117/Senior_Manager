@@ -33,6 +33,7 @@ import type {
 import type { Patient, PatientHistory, RolePermission } from '../../domain/models/management';
 import { sanitizeDigits, sanitizeLettersOnly, validateTextBounds } from '../../domain/models/validation';
 import { EvolutionCharts } from '../components/EvolutionCharts';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type Props = { isAdmin?: boolean; isCaregiver?: boolean };
 type PatientForm = Omit<Patient, 'id' | 'active'>;
@@ -124,6 +125,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
     const [historyType, setHistoryType] = useState('');
     const [historyDescription, setHistoryDescription] = useState('');
     const [historyDate, setHistoryDate] = useState('');
+    const [pendingPatientAction, setPendingPatientAction] = useState<{ patient: Patient; action: 'deactivate' | 'reactivate' } | null>(null);
 
     useEffect(() => {
         if (isAdmin) {
@@ -329,15 +331,21 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         });
     };
 
-    const deactivate = async (patient: Patient) => {
-        if (!window.confirm(`¿Desactivar a ${patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`)) return;
+    const deactivate = async (patient: Patient, confirmed = false) => {
+        if (!confirmed) {
+            setPendingPatientAction({ patient, action: 'deactivate' });
+            return;
+        }
         setError(''); setNotice('');
         try { await deactivatePatient(patient.id); setNotice('Paciente desactivado; sus antecedentes se conservaron y sus citas pendientes fueron canceladas.'); await reload(); }
         catch (cause) { setError(cause instanceof Error ? cause.message : 'No fue posible desactivar el paciente.'); }
     };
 
-    const reactivate = async (patient: Patient) => {
-        if (!window.confirm(`¿Reactivar a ${patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`)) return;
+    const reactivate = async (patient: Patient, confirmed = false) => {
+        if (!confirmed) {
+            setPendingPatientAction({ patient, action: 'reactivate' });
+            return;
+        }
         setError(''); setNotice('');
         try { await reactivatePatient(patient.id); setNotice('Paciente reactivado correctamente.'); await reload(); }
         catch (cause) { setError(cause instanceof Error ? cause.message : 'No fue posible reactivar el paciente.'); }
@@ -539,11 +547,53 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
                                 <div><dt className="text-xs text-slate-500">Telefono</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{selected.phone || 'No registrado'}</dd></div>
                                 <div><dt className="text-xs text-slate-500">Direccion</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{selected.address || 'No registrada'}</dd></div>
                             </dl>
-                        </section>
+                            <ConfirmDialog
+                open={pendingPatientAction !== null}
+                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
+                message={
+                    pendingPatientAction?.action === 'deactivate'
+                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
+                        : pendingPatientAction
+                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
+                            : ''
+                }
+                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
+                onCancel={() => setPendingPatientAction(null)}
+                onConfirm={() => {
+                    const action = pendingPatientAction;
+                    setPendingPatientAction(null);
+                    if (!action) return;
+                    if (action.action === 'deactivate') void deactivate(action.patient, true);
+                    else void reactivate(action.patient, true);
+                }}
+            />
+        </section>
                         <section className="rounded-xl bg-slate-50 p-3" aria-labelledby="patient-observations-heading">
                             <h3 id="patient-observations-heading" className="text-xs font-semibold text-slate-600">Observaciones generales</h3>
                             <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-slate-700">{selected.observations || 'No hay observaciones registradas.'}</p>
-                        </section>
+                            <ConfirmDialog
+                open={pendingPatientAction !== null}
+                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
+                message={
+                    pendingPatientAction?.action === 'deactivate'
+                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
+                        : pendingPatientAction
+                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
+                            : ''
+                }
+                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
+                onCancel={() => setPendingPatientAction(null)}
+                onConfirm={() => {
+                    const action = pendingPatientAction;
+                    setPendingPatientAction(null);
+                    if (!action) return;
+                    if (action.action === 'deactivate') void deactivate(action.patient, true);
+                    else void reactivate(action.patient, true);
+                }}
+            />
+        </section>
                         <div className="space-y-3 border-t border-gray-100 pt-4">
                             <div>
                                 <h3 className="text-sm font-semibold text-slate-800">Antecedentes clinicos</h3>
@@ -771,10 +821,73 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
                                     )}
                                 </div>
                             )}
-                        </section>
-                    </section>}
+                            <ConfirmDialog
+                open={pendingPatientAction !== null}
+                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
+                message={
+                    pendingPatientAction?.action === 'deactivate'
+                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
+                        : pendingPatientAction
+                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
+                            : ''
+                }
+                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
+                onCancel={() => setPendingPatientAction(null)}
+                onConfirm={() => {
+                    const action = pendingPatientAction;
+                    setPendingPatientAction(null);
+                    if (!action) return;
+                    if (action.action === 'deactivate') void deactivate(action.patient, true);
+                    else void reactivate(action.patient, true);
+                }}
+            />
+        </section>
+                        <ConfirmDialog
+                open={pendingPatientAction !== null}
+                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
+                message={
+                    pendingPatientAction?.action === 'deactivate'
+                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
+                        : pendingPatientAction
+                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
+                            : ''
+                }
+                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
+                onCancel={() => setPendingPatientAction(null)}
+                onConfirm={() => {
+                    const action = pendingPatientAction;
+                    setPendingPatientAction(null);
+                    if (!action) return;
+                    if (action.action === 'deactivate') void deactivate(action.patient, true);
+                    else void reactivate(action.patient, true);
+                }}
+            />
+        </section>}
                 </div>
             </div>
+            <ConfirmDialog
+                open={pendingPatientAction !== null}
+                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
+                message={
+                    pendingPatientAction?.action === 'deactivate'
+                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
+                        : pendingPatientAction
+                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
+                            : ''
+                }
+                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
+                onCancel={() => setPendingPatientAction(null)}
+                onConfirm={() => {
+                    const action = pendingPatientAction;
+                    setPendingPatientAction(null);
+                    if (!action) return;
+                    if (action.action === 'deactivate') void deactivate(action.patient, true);
+                    else void reactivate(action.patient, true);
+                }}
+            />
         </section>
     );
 };

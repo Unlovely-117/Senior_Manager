@@ -21,6 +21,7 @@ import {
     validateDigitsBounds,
     validateTextBounds,
 } from '../../domain/models/validation';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type ProfessionalForm = {
     name: string;
@@ -53,6 +54,7 @@ export const ProfessionalsPage: FC = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [reviewingDocument, setReviewingDocument] = useState<string | null>(null);
     const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+    const [pendingDelete, setPendingDelete] = useState<Professional | null>(null);
 
     const refreshProfessionals = async () => {
         setProfessionals(await listProfessionals());
@@ -264,13 +266,9 @@ export const ProfessionalsPage: FC = () => {
         }
     };
 
-    const removeProfessional = async (professional: Professional) => {
-        const confirmation = professional.accountLinked
-            ? professional.hasProfile
-                ? `¿Eliminar por completo a ${professional.name}? Se borrarán su ficha profesional y su cuenta de acceso.`
-                : `¿Eliminar la cuenta profesional de ${professional.name}?`
-            : `¿Eliminar la ficha profesional de ${professional.name}?`;
-        if (!window.confirm(confirmation)) {
+    const removeProfessional = async (professional: Professional, confirmed = false) => {
+        if (!confirmed) {
+            setPendingDelete(professional);
             return;
         }
         setRequestError('');
@@ -503,15 +501,15 @@ export const ProfessionalsPage: FC = () => {
                                             </span>}
                                             {professional.reviewNote && <p className="mt-1 max-w-xs text-xs text-amber-800">Nota anterior: {professional.reviewNote}</p>}
                                         </td>
-                                        <td className="min-w-[250px] space-y-2 px-5 py-4">
+                                        <td className="space-y-2 px-5 py-4">
                                             {professional.accountLinked && !professional.hasProfile ? (
                                                 <button type="button" onClick={() => openCreateForm(professional)} className="font-semibold text-[#0d7377] hover:underline">Completar ficha</button>
                                             ) : null}
                                             {!professional.accountLinked ? (
-                                                <div className="flex items-center gap-2">
-                                                    <label>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <label className="min-w-0 flex-1">
                                                         <span className="sr-only">Cuenta para vincular a {professional.name}</span>
-                                                        <select className={`${inputClass} min-w-40`} value={linkTargets[professional.document] ?? ''} onChange={(event) => setLinkTargets({ ...linkTargets, [professional.document]: event.target.value })}>
+                                                        <select className={`${inputClass} w-full max-w-[220px]`} value={linkTargets[professional.document] ?? ''} onChange={(event) => setLinkTargets({ ...linkTargets, [professional.document]: event.target.value })}>
                                                             <option value="">Seleccionar cuenta</option>
                                                             {accountOnlyProfessionals.map((account) => (
                                                                 <option key={account.email} value={account.email}>{account.name} · {account.email}</option>
@@ -522,7 +520,7 @@ export const ProfessionalsPage: FC = () => {
                                                 </div>
                                             ) : null}
                                             {professional.hasProfile || professional.accountLinked ? (
-                                                <div className="flex flex-wrap gap-x-3 gap-y-1 whitespace-nowrap">
+                                                <div className="flex flex-wrap gap-x-3 gap-y-1.5">
                                                     {professional.hasProfile ? (
                                                         <button type="button" onClick={() => openEditForm(professional)} className="font-semibold text-[#0d7377] hover:underline">Editar ficha</button>
                                                     ) : null}
@@ -561,6 +559,26 @@ export const ProfessionalsPage: FC = () => {
                 )}
                 <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-400">Al eliminar un profesional vinculado, se borran tanto su ficha como su cuenta de acceso.</p>
             </div>
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                title="Eliminar profesional"
+                message={
+                    pendingDelete
+                        ? pendingDelete.accountLinked
+                            ? pendingDelete.hasProfile
+                                ? `¿Eliminar por completo a ${pendingDelete.name}? Se borrarán su ficha profesional y su cuenta de acceso.`
+                                : `¿Eliminar la cuenta profesional de ${pendingDelete.name}?`
+                            : `¿Eliminar la ficha profesional de ${pendingDelete.name}?`
+                        : ''
+                }
+                confirmLabel="Eliminar"
+                onCancel={() => setPendingDelete(null)}
+                onConfirm={() => {
+                    const target = pendingDelete;
+                    setPendingDelete(null);
+                    if (target) void removeProfessional(target, true);
+                }}
+            />
         </section>
     );
 };

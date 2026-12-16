@@ -188,7 +188,7 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     };
 
     return (
-        <section className="mx-4 my-4 space-y-5 md:mx-0">
+        <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
             <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -322,7 +322,7 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                                 <p className="mt-2 text-sm text-slate-700">{sess.observations}</p>
 
                                 {sess.metrics && (
-                                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-teal-100 bg-white p-3 text-xs sm:grid-cols-5">
+                                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-teal-100 bg-white p-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
                                         <div><span className="text-slate-500">Dolor:</span> <strong>{sess.metrics.painScale}/10</strong></div>
                                         <div><span className="text-slate-500">RPE:</span> <strong>{sess.metrics.effortRpe}/10</strong></div>
                                         <div><span className="text-slate-500">Movilidad:</span> <strong>{sess.metrics.mobilityScore}/5</strong></div>
@@ -339,7 +339,7 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                                         {completingId === sess.id ? (
                                             <form onSubmit={(e) => void handleComplete(e, sess.id)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
                                                 <p className="text-xs font-bold text-[#0d7377]">Registrar realización y métricas</p>
-                                                <div className="grid gap-2 sm:grid-cols-5">
+                                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
                                                     <label className="text-xs font-semibold text-slate-700">
                                                         Dolor (0–10) *
                                                         <input type="text" inputMode="numeric" value={painScale} onChange={(e) => setPainScale(sanitizeDigits(e.target.value, 2))} required className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm font-normal" />

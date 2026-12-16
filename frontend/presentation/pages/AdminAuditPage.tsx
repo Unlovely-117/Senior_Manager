@@ -32,7 +32,7 @@ export const AdminAuditPage: React.FC = () => {
     }, []);
 
     return (
-        <section className="mx-4 my-4 space-y-5 md:mx-0">
+        <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
             <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#0d7377]">Seguridad y cumplimiento</p>
                 <h3 className="text-lg font-bold text-[#102a36]">Auditoría de eventos y políticas PostgreSQL RLS</h3>

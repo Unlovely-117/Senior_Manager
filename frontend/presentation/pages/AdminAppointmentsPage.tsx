@@ -11,6 +11,7 @@ import {
 import type { ClinicalRecord } from '../../infrastructure/managementApi';
 import type { Patient, Professional, RolePermission } from '../../domain/models/management';
 import { validateTextBounds } from '../../domain/models/validation';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type Props = { onNavigate?: (view: string) => void; isAdmin?: boolean };
 
@@ -45,6 +46,7 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
     const [myPermissions, setMyPermissions] = useState<RolePermission[] | null>(null);
     const [appointmentsRestricted, setAppointmentsRestricted] = useState(false);
     const [patientSearch, setPatientSearch] = useState('');
+    const [pendingCancel, setPendingCancel] = useState<ClinicalRecord | null>(null);
     const [patientsRestricted, setPatientsRestricted] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -181,8 +183,9 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
         }
     };
 
-    const changeStatus = async (appointment: ClinicalRecord, nextStatus: 'EN_PROGRESO' | 'COMPLETADA' | 'CANCELADA') => {
-        if (nextStatus === 'CANCELADA' && !window.confirm(`¿Cancelar la cita de ${appointment.patientName}?`)) {
+    const changeStatus = async (appointment: ClinicalRecord, nextStatus: 'EN_PROGRESO' | 'COMPLETADA' | 'CANCELADA', confirmed = false) => {
+        if (nextStatus === 'CANCELADA' && !confirmed) {
+            setPendingCancel(appointment);
             return;
         }
         setError('');
@@ -363,7 +366,31 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
                         })}
                     </div>
                 )}
-            </section>
+                <ConfirmDialog
+                open={pendingCancel !== null}
+                title="Cancelar cita"
+                message={pendingCancel ? `¿Cancelar la cita de ${pendingCancel.patientName}?` : ''}
+                confirmLabel="Sí, cancelar cita"
+                onCancel={() => setPendingCancel(null)}
+                onConfirm={() => {
+                    const target = pendingCancel;
+                    setPendingCancel(null);
+                    if (target) void changeStatus(target, 'CANCELADA', true);
+                }}
+            />
+        </section>
+            <ConfirmDialog
+                open={pendingCancel !== null}
+                title="Cancelar cita"
+                message={pendingCancel ? `¿Cancelar la cita de ${pendingCancel.patientName}?` : ''}
+                confirmLabel="Sí, cancelar cita"
+                onCancel={() => setPendingCancel(null)}
+                onConfirm={() => {
+                    const target = pendingCancel;
+                    setPendingCancel(null);
+                    if (target) void changeStatus(target, 'CANCELADA', true);
+                }}
+            />
         </section>
     );
 };
