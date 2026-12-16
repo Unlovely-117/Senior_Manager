@@ -14,6 +14,10 @@ import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 import { AdminAssignmentsPage } from '../pages/AdminAssignmentsPage';
 import { AdminPermissionsPage } from '../pages/AdminPermissionsPage';
 import { ProfessionalProfilePage } from '../pages/ProfessionalProfilePage';
+import { SessionsPage } from '../pages/SessionsPage';
+import { DailyCarePage } from '../pages/DailyCarePage';
+import { AdminAuditPage } from '../pages/AdminAuditPage';
+import { CaregiverMenu } from '../pages/CaregiverMenu';
 import { BrandMark } from '../components/BrandMark';
 
 export const AppRouter: React.FC = () => {
@@ -52,7 +56,13 @@ export const AppRouter: React.FC = () => {
             .then((restoredSession) => {
                 if (isCurrent && restoredSession) {
                     setSession(restoredSession);
-                    setCurrentView(restoredSession.role === 'admin' ? 'panel' : 'mi-ficha');
+                    setCurrentView(
+                        restoredSession.role === 'admin'
+                            ? 'panel'
+                            : restoredSession.role === 'caregiver'
+                                ? 'cuidado-diario'
+                                : 'mi-ficha',
+                    );
                 }
             })
             .catch((error: unknown) => {
@@ -149,7 +159,13 @@ export const AppRouter: React.FC = () => {
                 role: authenticatedUser.role,
                 mustChangePassword: authenticatedUser.mustChangePassword,
             });
-            setCurrentView(authenticatedUser.role === 'admin' ? 'panel' : 'mi-ficha');
+            setCurrentView(
+                authenticatedUser.role === 'admin'
+                    ? 'panel'
+                    : authenticatedUser.role === 'caregiver'
+                        ? 'cuidado-diario'
+                        : 'mi-ficha',
+            );
             setPassword('');
         } catch (error) {
             setLoginError(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
@@ -192,8 +208,14 @@ export const AppRouter: React.FC = () => {
                     return <AdminPermissionsPage />;
                 case 'citas':
                     return <AdminAppointmentsPage onNavigate={setCurrentView} />;
+                case 'sesiones':
+                    return <SessionsPage isAdmin />;
+                case 'cuidado-diario':
+                    return <DailyCarePage role="admin" />;
                 case 'ejercicios':
                     return <ExercisesPage />;
+                case 'auditoria':
+                    return <AdminAuditPage />;
                 default:
                     return <AdminDashboardPage onNavigate={setCurrentView} />;
             }
@@ -209,10 +231,24 @@ export const AppRouter: React.FC = () => {
                     return <ExercisesPage />;
                 case 'agenda':
                     return <AdminAppointmentsPage isAdmin={false} />;
+                case 'sesiones':
+                    return <SessionsPage isAdmin={false} />;
+                case 'cuidado-diario':
+                    return <DailyCarePage role="professional" />;
                 case 'mi-ficha':
                     return <ProfessionalProfilePage />;
                 default:
                     return <ProfessionalDashboardPage onNavigate={setCurrentView} />;
+            }
+        }
+
+        if (role === 'caregiver') {
+            switch (currentView) {
+                case 'mis-pacientes':
+                    return <ElderlyPage isCaregiver />;
+                case 'cuidado-diario':
+                default:
+                    return <DailyCarePage role="caregiver" />;
             }
         }
 
@@ -305,7 +341,7 @@ export const AppRouter: React.FC = () => {
                                     {!selectedRole && <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-xl text-[#0d7377]" aria-hidden="true">✦</div>}
                                     <p className="text-sm font-semibold text-[#0d7377]">{selectedRole ? 'Acceso seguro' : 'Bienvenido'}</p>
                                     <h2 id="welcome-heading" className="mt-1 text-xl font-bold tracking-tight text-gray-900">
-                                        {selectedRole ? `Iniciar sesión · ${selectedRole === 'admin' ? 'Administrador' : 'Profesional'}` : '¿Cómo deseas ingresar?'}
+                                        {selectedRole ? `Iniciar sesión · ${selectedRole === 'admin' ? 'Administrador' : selectedRole === 'caregiver' ? 'Cuidador' : 'Profesional'}` : '¿Cómo deseas ingresar?'}
                                     </h2>
                                     <p className="mt-1 text-xs leading-5 text-gray-500">
                                         {selectedRole ? 'Ingresa las credenciales de tu cuenta autorizada.' : 'Selecciona tu perfil y luego inicia sesión para continuar.'}
@@ -395,6 +431,23 @@ export const AppRouter: React.FC = () => {
                                             </span>
                                             <span className="text-xl text-gray-300 transition group-hover:translate-x-1 group-hover:text-cyan-700" aria-hidden="true">→</span>
                                         </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => { setSelectedRole('caregiver'); setCurrentView('cuidado-diario'); setLoginError(''); setSessionNotice(''); }}
+                                            className="group flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-100"
+                                        >
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/15" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                                                    <path d="M12 4.5a3.25 3.25 0 1 1 0 6.5 3.25 3.25 0 0 1 0-6.5ZM5.5 19.5a6.5 6.5 0 0 1 13 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                                                </svg>
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-semibold text-gray-900">Cuidador</span>
+                                                <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">Registra signos vitales, medicamentos y bitácora de turno.</span>
+                                            </span>
+                                            <span className="text-xl text-gray-300 transition group-hover:translate-x-1 group-hover:text-emerald-700" aria-hidden="true">→</span>
+                                        </button>
                                     </div>
                                 )}
 
@@ -417,10 +470,13 @@ export const AppRouter: React.FC = () => {
             profesionales: 'Profesionales',
             adultos: 'Adultos mayores',
             citas: 'Citas médicas',
+            sesiones: 'Sesiones clínicas',
+            'cuidado-diario': 'Cuidado diario',
             usuarios: 'Usuarios y roles',
             asignaciones: 'Asignaciones de pacientes',
             permisos: 'Permisos por rol',
             ejercicios: 'Ejercicios',
+            auditoria: 'Auditoría y RLS',
         };
 
         return (
@@ -483,10 +539,53 @@ export const AppRouter: React.FC = () => {
         );
     }
 
+    if (role === 'caregiver') {
+        const caregiverTitles: Record<string, string> = {
+            'cuidado-diario': 'Cuidado diario',
+            'mis-pacientes': 'Adultos mayores',
+        };
+
+        return (
+            <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
+                <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
+                    <aside className="shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:flex md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
+                        <div className="flex items-center justify-between px-5 pb-2 pt-5 md:px-6 md:pb-0 md:pt-6">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20"><BrandMark className="h-7 w-7" /></div>
+                                <div className="min-w-0"><h1 className="whitespace-nowrap text-[17px] font-bold leading-none tracking-normal">Senior<span className="text-teal-200">-Manage</span></h1><p className="mt-2 text-[11px] font-medium tracking-wide text-white/65">Gestión geriátrica</p></div>
+                            </div>
+                        </div>
+                        <div className="hidden px-6 pt-7 md:block"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-100/65">Espacio de trabajo</p><p className="mt-1 text-sm font-semibold text-white/90">Cuidado diario</p></div>
+                        <CaregiverMenu currentView={currentView} onSelectView={setCurrentView} />
+                        <div className="hidden border-t border-white/10 p-4 md:mt-auto md:block">
+                            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.08] p-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-sm font-bold text-teal-100" aria-hidden="true">{session?.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toLocaleUpperCase()}</span>
+                                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{session?.name}</p><p className="truncate text-xs text-white/55">{session?.email}</p></div>
+                            </div>
+                            <button type="button" onClick={() => void handleSignOut()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">Cerrar sesión</button>
+                        </div>
+                    </aside>
+                    <main className="flex min-w-0 flex-1 flex-col">
+                        <header className="mx-4 flex items-center justify-between gap-4 rounded-2xl border border-white bg-white/90 px-5 py-4 shadow-sm shadow-slate-900/[0.03] md:mx-0 md:rounded-[22px] md:px-6">
+                            {themeButton}
+                            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">Senior-Manage · Cuidado diario</p><h2 className="mt-1 truncate text-lg font-bold tracking-tight text-[#102a36] sm:text-xl">{caregiverTitles[currentView] ?? 'Cuidado diario'}</h2><p className="mt-1 hidden text-xs text-slate-500 sm:block">Hola, {session?.name}. Registra signos vitales, medicamentos y bitácora.</p></div>
+                            <button type="button" onClick={() => void handleSignOut()} className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-[#0d7377] md:hidden">Salir</button>
+                            <span className="hidden shrink-0 items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 sm:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500" />Sesión activa</span>
+                        </header>
+                        <div className="min-h-0 flex-1">{renderCurrentView()}</div>
+                        <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">© 2026 Senior-Manage · Cuidado que conecta</footer>
+                    </main>
+                </div>
+            </div>
+        );
+    }
+
     const professionalTitles: Record<string, string> = {
         'mi-panel': 'Mi panel',
         'mis-pacientes': 'Adultos mayores',
         agenda: 'Agenda y citas',
+        sesiones: 'Sesiones clínicas',
+        'cuidado-diario': 'Cuidado diario',
         ejercicios: 'Ejercicios',
         'mi-ficha': 'Mi ficha profesional',
     };

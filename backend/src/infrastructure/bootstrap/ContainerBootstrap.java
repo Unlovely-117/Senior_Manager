@@ -28,7 +28,7 @@ import shared.security.PasswordHasher;
 public final class ContainerBootstrap {
     private static final String DEFAULT_MIGRATIONS_DIR = "/app/migrations";
     private static final String DEFAULT_MATRIX_PATH = "/app/config/permission-matrix-approved.csv";
-    private static final String DEFAULT_APPROVED_SHA256 = "17FCA67F245F12A08A8EA7B05CF5ACB8E2EE24CB1B50EF636735DB222FFE11B4";
+    private static final String DEFAULT_APPROVED_SHA256 = "E516540B446CE301D659BB242205AD4D8BCE58EC0271D1D07C6425854AC80010";
     private static final int MAX_DB_ATTEMPTS = 30;
     private static final long DB_RETRY_DELAY_MS = 2000L;
     private static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
@@ -49,7 +49,7 @@ public final class ContainerBootstrap {
         System.out.println("ContainerBootstrap: conexión a PostgreSQL disponible.");
 
         runMigrations(configuration);
-        System.out.println("ContainerBootstrap: migraciones Flyway V1-V7 aplicadas/verificadas.");
+        System.out.println("ContainerBootstrap: migraciones Flyway V1-V10 aplicadas/verificadas.");
 
         String initialAdminEmail = trimToNull(System.getenv("SENIOR_MANAGE_INITIAL_ADMIN_EMAIL"));
         String initialAdminPassword = trimToNull(System.getenv("SENIOR_MANAGE_INITIAL_ADMIN_PASSWORD"));

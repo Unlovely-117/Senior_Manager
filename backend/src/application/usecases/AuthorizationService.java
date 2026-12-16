@@ -37,7 +37,15 @@ public final class AuthorizationService {
         new Permiso("CITAS", "CREATE", true),
         new Permiso("CITAS", "UPDATE", true),
         new Permiso("EJERCICIOS", "READ", true),
-        new Permiso("EJERCICIOS", "CREATE", true)
+        new Permiso("EJERCICIOS", "CREATE", true),
+        new Permiso("ENFERMEDADES", "READ", true),
+        new Permiso("ENFERMEDADES", "CREATE", true),
+        new Permiso("SESIONES", "READ", true),
+        new Permiso("SESIONES", "CREATE", true),
+        new Permiso("SESIONES", "UPDATE", true),
+        new Permiso("CUIDADO_DIARIO", "READ", true),
+        new Permiso("CUIDADO_DIARIO", "CREATE", true),
+        new Permiso("AUDITORIA", "READ", true)
     );
     private static final Set<String> SYSTEM_PERMISSION_KEYS = ADMIN_PERMISSIONS.stream()
         .map(permission -> permission.getModulo() + "/" + permission.getOperacion())

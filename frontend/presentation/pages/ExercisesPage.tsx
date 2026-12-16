@@ -14,6 +14,7 @@ import {
 } from '../../application/managementService';
 import type { ClinicalRecord, ExerciseCatalogItem, ExercisePlan } from '../../infrastructure/managementApi';
 import type { Patient, PatientHistory } from '../../domain/models/management';
+import { sanitizeDigits, validateIntRange, validateTextBounds } from '../../domain/models/validation';
 
 type Props = { readOnly?: boolean };
 type PlanDraft = { frequency: string; sets: string; repetitions: string; durationMinutes: string; notes: string };
@@ -34,6 +35,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
     const [planCategoryFilter, setPlanCategoryFilter] = useState('Todas');
     const [catalogCategoryFilter, setCatalogCategoryFilter] = useState('Todas');
     const [catalogSearch, setCatalogSearch] = useState('');
+    const [catalogPage, setCatalogPage] = useState(0);
     const [routinePatientFilter, setRoutinePatientFilter] = useState('ALL');
     const [routineStatusFilter, setRoutineStatusFilter] = useState<'active' | 'historical' | 'all'>('active');
 
@@ -215,6 +217,12 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
             setError('Completa todos los campos obligatorios (*) del ejercicio del catálogo.');
             return;
         }
+        const catalogErr = validateTextBounds(name, 'El nombre del ejercicio', 3, 120)
+            || validateTextBounds(description, 'La descripción', 10, 500);
+        if (catalogErr) {
+            setError(catalogErr);
+            return;
+        }
         setSavingCatalog(true);
         try {
             const payload = {
@@ -265,6 +273,14 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
         setNotice('');
         if (!patientId || (!editingPlanId && !exerciseId) || !planDraft.frequency.trim()) {
             setError('Completa todos los campos obligatorios (*) para guardar el ejercicio en la rutina.');
+            return;
+        }
+        const planErr = validateTextBounds(planDraft.frequency, 'La frecuencia', 3, 120)
+            || validateIntRange(planDraft.sets, 'Las series', 1, 20, false)
+            || validateIntRange(planDraft.repetitions, 'Las repeticiones', 1, 200, false)
+            || validateIntRange(planDraft.durationMinutes, 'La duración (min)', 1, 240, false);
+        if (planErr) {
+            setError(planErr);
             return;
         }
         if (!editingPlanId && (!selectedExercise || selectedExercise.blocked)) return;
@@ -577,36 +593,36 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                                 className={inputClass}
                             />
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Series (opcional)
+                        <label className="text-sm font-semibold text-slate-700">Series (1–20, opcional)
                             <input
                                 name="sets"
-                                type="number"
-                                min="1"
-                                max="20"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={2}
                                 value={planDraft.sets}
-                                onChange={(event) => setPlanDraft((current) => ({ ...current, sets: event.target.value }))}
+                                onChange={(event) => setPlanDraft((current) => ({ ...current, sets: sanitizeDigits(event.target.value, 2) }))}
                                 className={inputClass}
                             />
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Repeticiones (opcional)
+                        <label className="text-sm font-semibold text-slate-700">Repeticiones (1–200, opcional)
                             <input
                                 name="repetitions"
-                                type="number"
-                                min="1"
-                                max="200"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={3}
                                 value={planDraft.repetitions}
-                                onChange={(event) => setPlanDraft((current) => ({ ...current, repetitions: event.target.value }))}
+                                onChange={(event) => setPlanDraft((current) => ({ ...current, repetitions: sanitizeDigits(event.target.value, 3) }))}
                                 className={inputClass}
                             />
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Duración en minutos (opcional)
+                        <label className="text-sm font-semibold text-slate-700">Duración en minutos (1–240, opcional)
                             <input
                                 name="durationMinutes"
-                                type="number"
-                                min="1"
-                                max="240"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={3}
                                 value={planDraft.durationMinutes}
-                                onChange={(event) => setPlanDraft((current) => ({ ...current, durationMinutes: event.target.value }))}
+                                onChange={(event) => setPlanDraft((current) => ({ ...current, durationMinutes: sanitizeDigits(event.target.value, 3) }))}
                                 className={inputClass}
                             />
                         </label>
@@ -657,7 +673,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                             <span className="sr-only">Buscar ejercicio en el catálogo</span>
                             <input
                                 value={catalogSearch}
-                                onChange={(event) => setCatalogSearch(event.target.value)}
+                                onChange={(event) => { setCatalogSearch(event.target.value); setCatalogPage(0); }}
                                 placeholder="Buscar por nombre, descripción o alerta…"
                                 className={inputClass}
                             />
@@ -703,33 +719,58 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                         {allCatalog.length === 0 ? 'Aún no hay ejercicios registrados en el catálogo.' : 'No se encontraron ejercicios con los filtros aplicados.'}
                     </p>
                 ) : (
-                    <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-                        {filteredCatalog.map((item) => (
-                            <article key={item.id} className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-4">
-                                <div>
-                                    <div className="flex items-start justify-between gap-2">
-                                        <span className="inline-block rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">{item.category}</span>
-                                        {!readOnly && (
-                                            <button
-                                                type="button"
-                                                onClick={() => beginEditCatalog(item)}
-                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0d7377] transition hover:border-teal-300 hover:bg-teal-50"
-                                            >
-                                                Editar
-                                            </button>
-                                        )}
+                    <>
+                        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                            {filteredCatalog.slice(catalogPage * 6, catalogPage * 6 + 6).map((item) => (
+                                <article key={item.id} className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                                    <div>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <span className="inline-block rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">{item.category}</span>
+                                            {!readOnly && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => beginEditCatalog(item)}
+                                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0d7377] transition hover:border-teal-300 hover:bg-teal-50"
+                                                >
+                                                    Editar
+                                                </button>
+                                            )}
+                                        </div>
+                                        <h3 className="mt-2 font-bold text-slate-900">{item.name}</h3>
+                                        <p className="mt-1.5 text-sm leading-6 text-slate-600">{item.description}</p>
                                     </div>
-                                    <h3 className="mt-2 font-bold text-slate-900">{item.name}</h3>
-                                    <p className="mt-1.5 text-sm leading-6 text-slate-600">{item.description}</p>
+                                    {item.alerts.length > 0 && (
+                                        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                                            <strong>Alertas clínicas:</strong> {item.alerts.join(', ')}
+                                        </p>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+                        {filteredCatalog.length > 6 && (
+                            <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+                                <span>Página {catalogPage + 1} de {Math.ceil(filteredCatalog.length / 6)}</span>
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={catalogPage === 0}
+                                        onClick={() => setCatalogPage((p) => Math.max(0, p - 1))}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:opacity-40"
+                                    >
+                                        Anterior
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={(catalogPage + 1) * 6 >= filteredCatalog.length}
+                                        onClick={() => setCatalogPage((p) => p + 1)}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:opacity-40"
+                                    >
+                                        Siguiente
+                                    </button>
                                 </div>
-                                {item.alerts.length > 0 && (
-                                    <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
-                                        <strong>Alertas clínicas:</strong> {item.alerts.join(', ')}
-                                    </p>
-                                )}
-                            </article>
-                        ))}
-                    </div>
+                            </div>
+                        )}
+                    </>
                 )}
             </section>
 

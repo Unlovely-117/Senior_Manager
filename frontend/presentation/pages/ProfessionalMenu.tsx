@@ -9,6 +9,8 @@ const items = [
     { id: 'mi-panel', label: 'Mi panel', icon: '⌂', status: '' },
     { id: 'mis-pacientes', label: 'Adultos mayores', icon: '♡', status: '' },
     { id: 'agenda', label: 'Agenda y citas', icon: '◷', status: '' },
+    { id: 'sesiones', label: 'Sesiones clínicas', icon: '✦', status: '' },
+    { id: 'cuidado-diario', label: 'Cuidado diario', icon: '♥', status: '' },
     { id: 'ejercicios', label: 'Ejercicios', icon: '↗', status: '' },
     { id: 'mi-ficha', label: 'Mi ficha profesional', icon: '▤', status: '' },
 ];

@@ -263,10 +263,13 @@ export function listRolePermissions(role: AccountRole): Promise<RolePermission[]
 export function listMyPermissions(): Promise<RolePermission[]> {
     return request('/permisos/mis-permisos');
 }
-export async function setProfessionalPermission(module: string, operation: string, allowed: boolean): Promise<void> {
-    await request<ApiMessage>(`/permisos/professional/${encodeURIComponent(module)}/${encodeURIComponent(operation)}`, {
+export async function setRolePermission(role: AccountRole, module: string, operation: string, allowed: boolean): Promise<void> {
+    await request<ApiMessage>(`/permisos/${encodeURIComponent(role)}/${encodeURIComponent(module)}/${encodeURIComponent(operation)}`, {
         method: 'PUT', values: { allowed },
     });
+}
+export function setProfessionalPermission(module: string, operation: string, allowed: boolean): Promise<void> {
+    return setRolePermission('professional', module, operation, allowed);
 }
 export function assignPatientProfessional(patientId: string, professionalEmail: string): Promise<PatientAssignment[]> {
     return request(`/pacientes/${encodeURIComponent(patientId)}/asignacion`, {
@@ -351,6 +354,173 @@ export function updateExercisePlan(
     if (values.notes !== undefined) payload.notes = values.notes;
     if (values.active !== undefined) payload.active = values.active;
     return request(`/ejercicios/planes/${encodeURIComponent(id)}`, { method: 'PUT', values: payload });
+}
+
+export interface DiseaseCatalogItem {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    suggestedRestrictions: string[];
+}
+export function listDiseaseCatalog(): Promise<DiseaseCatalogItem[]> {
+    return request('/enfermedades/catalogo');
+}
+export function createDiseaseCatalogItem(values: {
+    name: string;
+    category: string;
+    description: string;
+    suggestedRestrictions: string;
+}): Promise<ApiMessage> {
+    return request('/enfermedades/catalogo', { method: 'POST', values });
+}
+
+export interface ClinicalSessionMetrics {
+    painScale: number;
+    effortRpe: number;
+    mobilityScore: number;
+    actualDurationMinutes: number;
+    compliancePercent: number;
+    notes: string;
+}
+export interface ClinicalSession {
+    id: string;
+    patientId: string;
+    patientName: string;
+    professionalId: string;
+    professionalName: string;
+    appointmentId: string | null;
+    planId: string | null;
+    scheduledDate: string;
+    completedDate: string | null;
+    status: 'PROGRAMADA' | 'COMPLETADA' | 'CANCELADA';
+    observations: string;
+    metrics: ClinicalSessionMetrics | null;
+}
+export function listClinicalSessions(): Promise<ClinicalSession[]> {
+    return request('/sesiones');
+}
+export function createClinicalSession(values: {
+    patientId: string;
+    professionalId?: string;
+    appointmentId?: string;
+    planId?: string;
+    scheduledDate: string;
+    observations: string;
+}): Promise<ApiMessage> {
+    return request('/sesiones', { method: 'POST', values });
+}
+export function completeClinicalSession(id: string, values: {
+    observations: string;
+    painScale: string;
+    effortRpe: string;
+    mobilityScore: string;
+    actualDurationMinutes: string;
+    compliancePercent: string;
+    metricsNotes: string;
+}): Promise<ApiMessage> {
+    return request(`/sesiones/${encodeURIComponent(id)}/realizacion`, { method: 'PUT', values });
+}
+
+export interface VitalSignRecord {
+    id: string;
+    patientId: string;
+    patientName: string;
+    systolic: number;
+    diastolic: number;
+    heartRate: number;
+    temperature: number;
+    spo2: number;
+    respiratoryRate: number;
+    observations: string;
+    recordedAt: string;
+}
+export interface MedicationRecord {
+    id: string;
+    patientId: string;
+    patientName: string;
+    medication: string;
+    dose: string;
+    route: string;
+    time: string;
+    status: string;
+    notes: string;
+    recordedAt: string;
+}
+export interface CareShiftLog {
+    id: string;
+    patientId: string;
+    patientName: string;
+    shift: string;
+    feeding: string;
+    hygiene: string;
+    mobility: string;
+    notes: string;
+    recordedAt: string;
+}
+export function listVitalSigns(): Promise<VitalSignRecord[]> {
+    return request('/cuidado-diario/signos');
+}
+export function createVitalSign(values: {
+    patientId: string;
+    systolic: string;
+    diastolic: string;
+    heartRate: string;
+    temperature: string;
+    spo2: string;
+    respiratoryRate: string;
+    observations: string;
+}): Promise<ApiMessage> {
+    return request('/cuidado-diario/signos', { method: 'POST', values });
+}
+export function listMedications(): Promise<MedicationRecord[]> {
+    return request('/cuidado-diario/medicamentos');
+}
+export function createMedication(values: {
+    patientId: string;
+    medication: string;
+    dose: string;
+    route: string;
+    time: string;
+    status: string;
+    notes: string;
+}): Promise<ApiMessage> {
+    return request('/cuidado-diario/medicamentos', { method: 'POST', values });
+}
+export function listCareLogs(): Promise<CareShiftLog[]> {
+    return request('/cuidado-diario/bitacora');
+}
+export function createCareLog(values: {
+    patientId: string;
+    shift: string;
+    feeding: string;
+    hygiene: string;
+    mobility: string;
+    notes: string;
+}): Promise<ApiMessage> {
+    return request('/cuidado-diario/bitacora', { method: 'POST', values });
+}
+
+export interface AuditEvent {
+    id: string;
+    actorEmail: string;
+    actorRole: string;
+    action: string;
+    entity: string;
+    entityId: string;
+    summary: string;
+    occurredAt: string;
+}
+export interface RlsTableStatus {
+    tableName: string;
+    rlsEnabled: boolean;
+    policyCount: number;
+}
+export function listAuditEvents(): Promise<AuditEvent[]> {
+    return request('/auditoria');
+}
+export function listRlsAudit(): Promise<RlsTableStatus[]> {
+    return request('/auditoria/rls');
 }
 
 function patientForm(values: Omit<Patient, 'id' | 'active'>): Record<string, string> {

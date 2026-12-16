@@ -1,24 +1,40 @@
 import { useCallback, useEffect, useMemo, useState, type FC, type FormEvent } from 'react';
 import {
     ApiRequestError,
+    createDiseaseCatalogItem,
     createPatient,
     createPatientHistory,
     deactivatePatient,
     listAppointments,
+    listCareLogs,
+    listClinicalSessions,
+    listDiseaseCatalog,
     listExerciseFollowUps,
     listExercisePlans,
+    listMedications,
     listMyPermissions,
     listPatientHistory,
     listPatients,
     listHistoricalPatients,
+    listVitalSigns,
     reactivatePatient,
     updatePatient,
     updatePatientHistory,
 } from '../../application/managementService';
-import type { ClinicalRecord, ExercisePlan } from '../../infrastructure/managementApi';
+import type {
+    CareShiftLog,
+    ClinicalRecord,
+    ClinicalSession,
+    DiseaseCatalogItem,
+    ExercisePlan,
+    MedicationRecord,
+    VitalSignRecord,
+} from '../../infrastructure/managementApi';
 import type { Patient, PatientHistory, RolePermission } from '../../domain/models/management';
+import { sanitizeDigits, sanitizeLettersOnly, validateTextBounds } from '../../domain/models/validation';
+import { EvolutionCharts } from '../components/EvolutionCharts';
 
-type Props = { isAdmin?: boolean };
+type Props = { isAdmin?: boolean; isCaregiver?: boolean };
 type PatientForm = Omit<Patient, 'id' | 'active'>;
 
 const DOCUMENT_REGEX = /^\d{6,10}$/;
@@ -74,15 +90,26 @@ function validatePatientForm(value: PatientForm): string | null {
     return null;
 }
 
-export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
+export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false }) => {
     const [patients, setPatients] = useState<Patient[]>([]);
+    const [search, setSearch] = useState('');
     const [myPermissions, setMyPermissions] = useState<RolePermission[] | null>(null);
     const [showHistorical, setShowHistorical] = useState(false);
     const [selected, setSelected] = useState<Patient | null>(null);
     const [history, setHistory] = useState<PatientHistory[]>([]);
+    const [diseaseCatalog, setDiseaseCatalog] = useState<DiseaseCatalogItem[]>([]);
+    const [showNewDiseaseForm, setShowNewDiseaseForm] = useState(false);
+    const [newDiseaseName, setNewDiseaseName] = useState('');
+    const [newDiseaseCategory, setNewDiseaseCategory] = useState('Cardiovascular');
+    const [newDiseaseDescription, setNewDiseaseDescription] = useState('');
+    const [newDiseaseRestrictions, setNewDiseaseRestrictions] = useState('');
     const [patientRoutines, setPatientRoutines] = useState<ExercisePlan[]>([]);
     const [patientAppointments, setPatientAppointments] = useState<ClinicalRecord[]>([]);
     const [patientFollowUps, setPatientFollowUps] = useState<ClinicalRecord[]>([]);
+    const [patientVitals, setPatientVitals] = useState<VitalSignRecord[]>([]);
+    const [patientMeds, setPatientMeds] = useState<MedicationRecord[]>([]);
+    const [patientLogs, setPatientLogs] = useState<CareShiftLog[]>([]);
+    const [patientSessions, setPatientSessions] = useState<ClinicalSession[]>([]);
     const [evolutionLoading, setEvolutionLoading] = useState(false);
     const [form, setForm] = useState<PatientForm>(emptyPatient);
     const [editing, setEditing] = useState(false);
@@ -114,11 +141,20 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
         () => new Map((myPermissions ?? []).map((item) => [`${item.module}/${item.operation}`, item.allowed])),
         [myPermissions],
     );
-    const canCreatePatient = isAdmin || (permMap.get('PACIENTES/CREATE') ?? true);
-    const canUpdatePatient = isAdmin || (permMap.get('PACIENTES/UPDATE') ?? true);
-    const canReadHistory = isAdmin || (permMap.get('ANTECEDENTES/READ') ?? true);
-    const canCreateHistory = isAdmin || (permMap.get('ANTECEDENTES/CREATE') ?? true);
-    const canUpdateHistory = isAdmin || (permMap.get('ANTECEDENTES/UPDATE') ?? false);
+    const canCreatePatient = isAdmin || (!isCaregiver && (permMap.get('PACIENTES/CREATE') ?? true));
+    const canUpdatePatient = isAdmin || (!isCaregiver && (permMap.get('PACIENTES/UPDATE') ?? true));
+    const canReadHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/READ') ?? true));
+    const canCreateHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/CREATE') ?? true));
+    const canUpdateHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/UPDATE') ?? false));
+    const canCreateDisease = isAdmin || (!isCaregiver && (permMap.get('ENFERMEDADES/CREATE') ?? true));
+
+    const filteredPatients = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        if (!term) return patients;
+        return patients.filter((p) =>
+            p.fullName.toLowerCase().includes(term) || p.document.toLowerCase().includes(term),
+        );
+    }, [patients, search]);
 
     const reload = useCallback(async () => {
         setLoading(true);
@@ -134,7 +170,10 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
         }
     }, [showHistorical]);
 
-    useEffect(() => { void reload(); }, [reload]);
+    useEffect(() => {
+        void reload();
+        listDiseaseCatalog().then(setDiseaseCatalog).catch(() => setDiseaseCatalog([]));
+    }, [reload]);
 
     useEffect(() => {
         setEditingHistoryId(null);
@@ -177,13 +216,25 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
             setPatientRoutines([]);
             setPatientAppointments([]);
             setPatientFollowUps([]);
+            setPatientVitals([]);
+            setPatientMeds([]);
+            setPatientLogs([]);
+            setPatientSessions([]);
             setEvolutionLoading(false);
             return;
         }
         let active = true;
         setEvolutionLoading(true);
-        Promise.allSettled([listExercisePlans(), listAppointments(), listExerciseFollowUps()])
-            .then(([plansResult, appointmentsResult, followUpsResult]) => {
+        Promise.allSettled([
+            listExercisePlans(),
+            listAppointments(),
+            listExerciseFollowUps(),
+            listVitalSigns(),
+            listMedications(),
+            listCareLogs(),
+            listClinicalSessions(),
+        ])
+            .then(([plansResult, appointmentsResult, followUpsResult, vitalsResult, medsResult, logsResult, sessionsResult]) => {
                 if (!active) return;
                 setPatientRoutines(
                     plansResult.status === 'fulfilled'
@@ -198,6 +249,26 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                 setPatientFollowUps(
                     followUpsResult.status === 'fulfilled'
                         ? followUpsResult.value.filter((item) => item.patientId === selected.id)
+                        : [],
+                );
+                setPatientVitals(
+                    vitalsResult.status === 'fulfilled'
+                        ? vitalsResult.value.filter((item) => item.patientId === selected.id)
+                        : [],
+                );
+                setPatientMeds(
+                    medsResult.status === 'fulfilled'
+                        ? medsResult.value.filter((item) => item.patientId === selected.id)
+                        : [],
+                );
+                setPatientLogs(
+                    logsResult.status === 'fulfilled'
+                        ? logsResult.value.filter((item) => item.patientId === selected.id)
+                        : [],
+                );
+                setPatientSessions(
+                    sessionsResult.status === 'fulfilled'
+                        ? sessionsResult.value.filter((item) => item.patientId === selected.id)
                         : [],
                 );
             })
@@ -281,6 +352,16 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
             setHistoryError('Completa todos los campos obligatorios (*): tipo, descripción y fecha.');
             return;
         }
+        const histErr = validateTextBounds(type, 'El tipo de antecedente', 3, 80)
+            || validateTextBounds(description, 'La descripción', 5, 500);
+        if (histErr) {
+            setHistoryError(histErr);
+            return;
+        }
+        if (historyDate < '1900-01-01' || historyDate > new Date().toISOString().slice(0, 10)) {
+            setHistoryError('La fecha del antecedente debe estar entre 1900-01-01 y hoy.');
+            return;
+        }
         setSaving(true);
         setHistoryError('');
         setHistoryNotice('');
@@ -314,18 +395,61 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
         setHistoryNotice('');
     };
 
-    const showPatientForm = editing ? canUpdatePatient : canCreatePatient;
+    const submitNewDisease = async () => {
+        setHistoryError('');
+        setHistoryNotice('');
+        const err = validateTextBounds(newDiseaseName, 'El nombre de la enfermedad o condición', 3, 120)
+            || validateTextBounds(newDiseaseDescription, 'La descripción de la enfermedad', 5, 500);
+        if (err) {
+            setHistoryError(err);
+            return;
+        }
+        try {
+            const res = await createDiseaseCatalogItem({
+                name: newDiseaseName.trim(),
+                category: newDiseaseCategory,
+                description: newDiseaseDescription.trim(),
+                suggestedRestrictions: newDiseaseRestrictions.trim(),
+            });
+            setDiseaseCatalog(await listDiseaseCatalog());
+            setHistoryType(newDiseaseName.trim());
+            if (!historyDescription.trim()) setHistoryDescription(newDiseaseDescription.trim());
+            setNewDiseaseName('');
+            setNewDiseaseDescription('');
+            setNewDiseaseRestrictions('');
+            setShowNewDiseaseForm(false);
+            setHistoryNotice(res.message ?? 'Condición agregada al catálogo.');
+        } catch (cause) {
+            setHistoryError(cause instanceof Error ? cause.message : 'No se pudo agregar la enfermedad al catálogo.');
+        }
+    };
+
+    const showPatientForm = !isCaregiver && (editing ? canUpdatePatient : canCreatePatient);
     const showHistoryForm = Boolean(selected?.active && canReadHistory && (editingHistoryId ? canUpdateHistory : canCreateHistory));
 
     return (
         <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
-            <header>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0d7377]">{isAdmin ? 'Administración' : 'Atención profesional'}</p>
-                <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#102a36]">Adultos mayores</h1>
-                <p className="mt-1 text-sm text-gray-500">Registros conectados a la API de pacientes.</p>
-                <button type="button" className="mt-3 rounded-lg border px-3 py-2 text-sm" onClick={() => setShowHistorical((value) => !value)}>
-                    {showHistorical ? 'Volver a pacientes activos' : 'Consultar historico de pacientes inactivos'}
-                </button>
+            <header className="no-print flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0d7377]">{isAdmin ? 'Administración' : isCaregiver ? 'Cuidado diario' : 'Atención profesional'}</p>
+                    <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#102a36]">Adultos mayores</h1>
+                    <p className="mt-1 text-sm text-gray-500">Registros conectados a la API de pacientes.</p>
+                    {!isCaregiver && (
+                        <button type="button" className="mt-3 rounded-lg border px-3 py-2 text-sm" onClick={() => setShowHistorical((value) => !value)}>
+                            {showHistorical ? 'Volver a pacientes activos' : 'Consultar historico de pacientes inactivos'}
+                        </button>
+                    )}
+                </div>
+                <label className="w-full sm:w-80">
+                    <span className="sr-only">Buscar paciente</span>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Buscar paciente por nombre o cédula…"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-teal-500"
+                    />
+                </label>
             </header>
 
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
@@ -333,9 +457,9 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
             {loading && <p role="status" className="text-sm text-gray-600">Cargando pacientes…</p>}
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-                <div className="space-y-3">
-                    {!loading && patients.length === 0 && !error && <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">{showHistorical ? 'No hay pacientes inactivos autorizados para consultar.' : 'No hay pacientes activos registrados.'}</p>}
-                    {patients.map((patient) => (
+                <div className="no-print space-y-3">
+                    {!loading && filteredPatients.length === 0 && !error && <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">{showHistorical ? 'No hay pacientes inactivos autorizados para consultar.' : 'No se encontraron pacientes con ese criterio.'}</p>}
+                    {filteredPatients.map((patient) => (
                         <article key={patient.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
                             <button type="button" className="text-left" onClick={() => { setSelected(patient); setEditing(false); }}>
                                 <span className="block font-semibold text-gray-900">{patient.fullName}</span>
@@ -359,20 +483,20 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                                 <p className="mt-1 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
                             </div>
                             <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Nombres completos *
-                                <input name="fullName" required placeholder="Nombres completos" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                Nombres completos (3–120 letras) *
+                                <input name="fullName" required maxLength={120} placeholder="Nombres completos" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: sanitizeLettersOnly(e.target.value, 120) })} className="w-full rounded-lg border p-2 text-sm font-normal" />
                             </label>
                             <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Documento de identidad (cédula) *
-                                <input name="document" required inputMode="numeric" placeholder="Solo números (6 a 10 dígitos)" value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                Documento de identidad (cédula, 6–10 dígitos) *
+                                <input name="document" required inputMode="numeric" maxLength={10} placeholder="Solo números (6 a 10 dígitos)" value={form.document} onChange={(e) => setForm({ ...form, document: sanitizeDigits(e.target.value, 10) })} className="w-full rounded-lg border p-2 text-sm font-normal" />
                             </label>
                             <label className="block space-y-1 text-xs font-semibold text-gray-700">
                                 Fecha de nacimiento *
                                 <input name="birthDate" required type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
                             </label>
                             <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Teléfono *
-                                <input name="phone" required inputMode="tel" placeholder="Solo números (7 a 10 dígitos)" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                Teléfono (7–10 dígitos) *
+                                <input name="phone" required inputMode="tel" maxLength={10} placeholder="Solo números (7 a 10 dígitos)" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
                             </label>
                             <label className="block space-y-1 text-xs font-semibold text-gray-700">
                                 Dirección (opcional)
@@ -387,7 +511,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                                 {editing && <button type="button" className="rounded-lg border px-4 py-2" onClick={() => { setEditing(false); setForm(emptyPatient); }}>Cancelar</button>}
                             </div>
                         </form>
-                    ) : !isAdmin && !editing && (
+                    ) : !isAdmin && !isCaregiver && !editing && (
                         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                             El registro de nuevos pacientes está restringido para tu rol por la configuración de permisos.
                         </div>
@@ -396,7 +520,16 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                     {selected && <section className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                         <header className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
                             <div><p className="text-[11px] font-bold uppercase tracking-wider text-[#0d7377]">Ficha del paciente</p><h2 className="mt-1 text-xl font-bold text-[#102a36]">{selected.fullName}</h2></div>
-                            <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${selected.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{selected.active ? 'Activo' : 'Inactivo'}</span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => window.print()}
+                                    className="no-print rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-[#0d7377] transition hover:bg-teal-100"
+                                >
+                                    Exportar reporte PDF
+                                </button>
+                                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${selected.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{selected.active ? 'Activo' : 'Inactivo'}</span>
+                            </div>
                         </header>
                         <section aria-labelledby="patient-data-heading">
                             <h3 id="patient-data-heading" className="mb-3 text-sm font-semibold text-slate-800">Datos personales y contacto</h3>
@@ -443,18 +576,65 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                                 </p>
                             )}
                             {showHistoryForm && (
-                                <form noValidate onSubmit={(event) => void submitHistory(event)} className="space-y-3 border-t pt-4">
-                                    <div>
-                                        <h4 className="font-medium">{editingHistoryId ? 'Actualizar antecedente' : 'Agregar antecedente'}</h4>
-                                        <p className="mt-0.5 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
+                                <form noValidate onSubmit={(event) => void submitHistory(event)} className="no-print space-y-3 border-t pt-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <h4 className="font-medium">{editingHistoryId ? 'Actualizar antecedente' : 'Agregar antecedente'}</h4>
+                                            <p className="mt-0.5 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
+                                        </div>
+                                        {canCreateDisease && (
+                                            <button type="button" onClick={() => setShowNewDiseaseForm((v) => !v)} className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-[#0d7377]">
+                                                {showNewDiseaseForm ? 'Cerrar nueva condición' : '+ Alimentar catálogo'}
+                                            </button>
+                                        )}
                                     </div>
+                                    {showNewDiseaseForm && (
+                                        <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-xs">
+                                            <p className="font-bold text-[#102a36]">Agregar enfermedad o condición al catálogo institucional</p>
+                                            <div className="grid gap-2 sm:grid-cols-2">
+                                                <input placeholder="Nombre (3–120 caracteres) *" value={newDiseaseName} onChange={(e) => setNewDiseaseName(e.target.value.slice(0, 120))} className="rounded-lg border bg-white p-2" />
+                                                <select value={newDiseaseCategory} onChange={(e) => setNewDiseaseCategory(e.target.value)} className="rounded-lg border bg-white p-2">
+                                                    <option value="Cardiovascular">Cardiovascular</option>
+                                                    <option value="Metabólica">Metabólica</option>
+                                                    <option value="Osteomuscular">Osteomuscular</option>
+                                                    <option value="Neurológica">Neurológica</option>
+                                                    <option value="Respiratoria">Respiratoria</option>
+                                                    <option value="Otra">Otra</option>
+                                                </select>
+                                            </div>
+                                            <input placeholder="Descripción clínica (5–500 caracteres) *" value={newDiseaseDescription} onChange={(e) => setNewDiseaseDescription(e.target.value.slice(0, 500))} className="w-full rounded-lg border bg-white p-2" />
+                                            <input placeholder="Restricciones sugeridas separadas por coma (opcional)" value={newDiseaseRestrictions} onChange={(e) => setNewDiseaseRestrictions(e.target.value.slice(0, 500))} className="w-full rounded-lg border bg-white p-2" />
+                                            <button type="button" onClick={() => void submitNewDisease()} className="rounded-lg bg-[#0d7377] px-3 py-1.5 font-semibold text-white">Guardar en catálogo</button>
+                                        </div>
+                                    )}
+                                    {diseaseCatalog.length > 0 && (
+                                        <label className="block space-y-1 text-xs font-semibold text-gray-700">
+                                            Seleccionar del catálogo de enfermedades (opcional)
+                                            <select
+                                                defaultValue=""
+                                                onChange={(e) => {
+                                                    const found = diseaseCatalog.find((d) => d.id === e.target.value);
+                                                    if (found) {
+                                                        setHistoryType(found.name);
+                                                        if (!historyDescription.trim()) setHistoryDescription(found.description);
+                                                    }
+                                                }}
+                                                className="w-full rounded-lg border bg-white p-2 text-sm font-normal"
+                                            >
+                                                <option value="">Elegir condición del catálogo…</option>
+                                                {diseaseCatalog.map((d) => (
+                                                    <option key={d.id} value={d.id}>{d.category} — {d.name}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    )}
                                     <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                        Tipo de antecedente *
-                                        <input required placeholder="Ej.: Hipertensión, Fractura, Alergia" value={historyType} onChange={(e) => setHistoryType(e.target.value)} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                        Tipo de antecedente (3–80 caracteres) *
+                                        <input required minLength={3} maxLength={80} placeholder="Ej.: Hipertensión, Fractura, Alergia" value={historyType} onChange={(e) => setHistoryType(e.target.value.slice(0, 80))} className="w-full rounded-lg border p-2 text-sm font-normal" />
                                     </label>
                                     <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                        Descripción *
-                                        <textarea required placeholder="Detalles clínicos relevantes" value={historyDescription} onChange={(e) => setHistoryDescription(e.target.value)} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                        Descripción (5–500 caracteres) *
+                                        <textarea required minLength={5} maxLength={500} placeholder="Detalles clínicos relevantes" value={historyDescription} onChange={(e) => setHistoryDescription(e.target.value.slice(0, 500))} className="w-full rounded-lg border p-2 text-sm font-normal" />
                                     </label>
                                     <label className="block space-y-1 text-xs font-semibold text-gray-700">
                                         Fecha *
@@ -480,6 +660,32 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                                 <p role="status" className="text-sm text-gray-600">Cargando evolución clínica…</p>
                             ) : (
                                 <div className="space-y-4">
+                                    <EvolutionCharts vitals={patientVitals} sessions={patientSessions} />
+
+                                    <div className="print-break-inside-avoid rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resumen de cuidado diario</h4>
+                                        <div className="grid gap-2 text-xs sm:grid-cols-3">
+                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                                <p className="font-semibold text-[#102a36]">Últimos signos vitales ({patientVitals.length})</p>
+                                                {patientVitals[0] ? (
+                                                    <p className="mt-1 text-slate-600">PA {patientVitals[0].systolic}/{patientVitals[0].diastolic} · FC {patientVitals[0].heartRate} · SpO2 {patientVitals[0].spo2}%</p>
+                                                ) : <p className="mt-1 text-slate-400">Sin registros</p>}
+                                            </div>
+                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                                <p className="font-semibold text-[#102a36]">Medicamentos ({patientMeds.length})</p>
+                                                {patientMeds[0] ? (
+                                                    <p className="mt-1 text-slate-600">{patientMeds[0].medication} ({patientMeds[0].dose}) · {patientMeds[0].status}</p>
+                                                ) : <p className="mt-1 text-slate-400">Sin registros</p>}
+                                            </div>
+                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                                <p className="font-semibold text-[#102a36]">Bitácora de turno ({patientLogs.length})</p>
+                                                {patientLogs[0] ? (
+                                                    <p className="mt-1 text-slate-600">Turno {patientLogs[0].shift}: {patientLogs[0].notes.slice(0, 60)}</p>
+                                                ) : <p className="mt-1 text-slate-400">Sin registros</p>}
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div className="space-y-2">
                                         <div className="flex items-center justify-between">
                                             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Rutinas de ejercicio</h4>
