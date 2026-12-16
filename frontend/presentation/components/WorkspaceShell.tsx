@@ -36,8 +36,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     return (
         <div className="min-h-screen bg-[#f2f7f7] text-slate-900">
             <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:items-start md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:top-5 md:flex md:h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:h-[calc(100vh-3rem)] lg:w-64">
-                    <div className="flex items-center justify-between px-5 py-4 md:px-6 md:pb-2 md:pt-6">
+                <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:top-5 md:flex md:min-h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:min-h-[calc(100vh-3rem)] lg:w-64">
+                    <div className="flex items-center justify-between px-5 py-3.5 md:px-5 md:pb-1 md:pt-4">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white shadow-inner ring-1 ring-white/20">
                                 <BrandMark className="h-7 w-7" />
@@ -62,38 +62,38 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         </button>
                     </div>
 
-                    <div className="hidden px-6 pt-4 md:block">
+                    <div className="hidden px-5 pt-2 md:block">
                         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-100/70">
                             Espacio de trabajo
                         </p>
-                        <p className="mt-1 text-sm font-semibold text-white/95">{workspaceLabel}</p>
+                        <p className="mt-0.5 text-sm font-semibold text-white/95">{workspaceLabel}</p>
                     </div>
 
                     <div
                         id="workspace-nav"
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`${mobileMenuOpen ? 'block' : 'hidden'} min-h-0 flex-1 overflow-y-auto sidebar-scroll md:block`}
+                        className={`${mobileMenuOpen ? 'block' : 'hidden'} md:flex md:flex-1 md:flex-col`}
                     >
                         {menu}
                     </div>
 
-                    <div className="hidden shrink-0 border-t border-white/10 p-4 md:block">
-                        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.08] p-3">
+                    <div className="hidden shrink-0 border-t border-white/10 p-3.5 md:block">
+                        <div className="flex items-center gap-2.5 rounded-2xl bg-white/[0.08] p-2.5">
                             <span
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-sm font-bold text-teal-100"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-200/15 text-xs font-bold text-teal-100"
                                 aria-hidden="true"
                             >
                                 {initials}
                             </span>
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-white">{userName}</p>
-                                <p className="truncate text-xs text-white/60">{userEmail}</p>
+                                <p className="truncate text-xs font-semibold text-white">{userName}</p>
+                                <p className="truncate text-[11px] text-white/60">{userEmail}</p>
                             </div>
                         </div>
                         <button
                             type="button"
                             onClick={onSignOut}
-                            className="mt-3 min-h-[44px] w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
+                            className="mt-2 min-h-[40px] w-full rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
                         >
                             <span aria-hidden="true" className="mr-2">↪</span> Cerrar sesión
                         </button>
