@@ -12,6 +12,7 @@ import {
 import type { Patient, Professional, RolePermission } from '../../domain/models/management';
 import { sanitizeDigits, validateIntRange, validateTextBounds } from '../../domain/models/validation';
 import type { ClinicalRecord, ClinicalSession, ExercisePlan } from '../../infrastructure/managementApi';
+import { CollapsibleCard } from '../components/CollapsibleCard';
 
 const formatDateTime = (value: string | null): string => {
     if (!value) return '—';
@@ -219,10 +220,13 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             </div>
 
             {canCreate && (
-                <form onSubmit={handleCreate} className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
-                    <h4 className="text-sm font-bold text-[#102a36]">Programar nueva sesión clínica</h4>
-                    <p className="mt-0.5 text-xs text-slate-500">Horario permitido: 07:00 a 20:00. Campos con * son obligatorios.</p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <CollapsibleCard
+                    title="Programar nueva sesión clínica"
+                    subtitle="Horario permitido: 07:00 a 20:00. Campos con * son obligatorios."
+                    defaultOpen={false}
+                >
+                <form onSubmit={handleCreate}>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label className="space-y-1 text-xs font-semibold text-slate-700">
                             Adulto mayor *
                             <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal">
@@ -291,6 +295,7 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                         </button>
                     </div>
                 </form>
+                </CollapsibleCard>
             )}
 
             <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">

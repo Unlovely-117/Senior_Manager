@@ -34,9 +34,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         .toLocaleUpperCase();
 
     return (
-        <div className="min-h-screen overflow-x-hidden bg-[#f2f7f7] text-slate-900">
-            <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:flex-row md:items-start md:gap-5 md:p-5 lg:gap-6 lg:p-6">
-                <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:top-5 md:flex md:min-h-[calc(100vh-2.5rem)] md:w-60 md:flex-col md:rounded-[28px] lg:top-6 lg:min-h-[calc(100vh-3rem)] lg:w-64">
+        <div className="min-h-screen overflow-x-hidden bg-[#f2f7f7] text-slate-900 md:h-screen md:overflow-hidden">
+            <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:h-full md:min-h-0 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
+                <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:static md:flex md:h-full md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
                     <div className="flex items-center justify-between px-5 py-3.5 md:px-5 md:pb-1 md:pt-4">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white shadow-inner ring-1 ring-white/20">
@@ -72,7 +72,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     <div
                         id="workspace-nav"
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`${mobileMenuOpen ? 'block' : 'hidden'} md:flex md:flex-1 md:flex-col`}
+                        className={`${mobileMenuOpen ? 'block' : 'hidden'} md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-hidden`}
                     >
                         {menu}
                     </div>
@@ -100,8 +100,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     </div>
                 </aside>
 
-                <main className="flex min-w-0 flex-1 flex-col">
-                    <header className="mx-3 flex items-center justify-between gap-2.5 rounded-2xl border border-white bg-white/95 px-3.5 py-3 shadow-sm shadow-slate-900/[0.05] backdrop-blur-md sm:mx-4 sm:gap-4 sm:px-5 sm:py-4 md:sticky md:top-5 md:z-20 md:mx-0 md:rounded-[22px] md:px-6 lg:top-6">
+                <main className="flex min-w-0 flex-1 flex-col md:h-full md:min-h-0">
+                    <header className="mx-3 shrink-0 flex items-center justify-between gap-2.5 rounded-2xl border border-white bg-white/95 px-3.5 py-3 shadow-sm shadow-slate-900/[0.05] sm:mx-4 sm:gap-4 sm:px-5 sm:py-4 md:mx-0 md:rounded-[22px] md:px-6">
                         {themeButton}
                         <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0d7377]">
@@ -124,10 +124,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                             Sesión activa
                         </span>
                     </header>
-                    <div className="min-w-0 flex-1">{children}</div>
-                    <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">
-                        © 2026 Senior-Manage · Cuidado que conecta
-                    </footer>
+                    <div className="min-h-0 flex-1 md:overflow-y-auto md:pr-1">
+                        {children}
+                        <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">
+                            © 2026 Senior-Manage · Cuidado que conecta
+                        </footer>
+                    </div>
                 </main>
             </div>
         </div>

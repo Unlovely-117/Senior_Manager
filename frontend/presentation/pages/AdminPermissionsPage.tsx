@@ -66,6 +66,7 @@ export const AdminPermissionsPage: FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [savingKey, setSavingKey] = useState('');
+    const [search, setSearch] = useState('');
 
     useEffect(() => {
         let current = true;
@@ -88,6 +89,17 @@ export const AdminPermissionsPage: FC = () => {
         : role === 'caregiver'
             ? caregiverCatalog
             : professionalCatalog;
+
+    const filteredPermissions = useMemo(() => {
+        const term = search.trim().toLocaleLowerCase();
+        if (!term) return visiblePermissions;
+        return visiblePermissions.filter((item) =>
+            item.moduleLabel.toLocaleLowerCase().includes(term)
+            || item.module.toLocaleLowerCase().includes(term)
+            || item.operationLabel.toLocaleLowerCase().includes(term)
+            || item.operation.toLocaleLowerCase().includes(term),
+        );
+    }, [visiblePermissions, search]);
 
     const updatePermission = async (module: string, operation: string, allowed: boolean) => {
         const key = `${module}/${operation}`;
@@ -180,8 +192,30 @@ export const AdminPermissionsPage: FC = () => {
 
             {!loading && !error && (
                 <>
+                    <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <label className="min-w-0 flex-1">
+                            <span className="sr-only">Buscar módulo o permiso</span>
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Buscar por módulo, operación o clave (ej. citas, pacientes, cuidado)…"
+                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
+                            />
+                        </label>
+                        <span className="shrink-0 text-xs font-semibold text-slate-500">
+                            {filteredPermissions.length} de {visiblePermissions.length} permisos
+                        </span>
+                    </div>
+
+                    {filteredPermissions.length === 0 ? (
+                        <p className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+                            No se encontraron permisos que coincidan con «{search.trim()}».
+                        </p>
+                    ) : (
+                        <>
                     <div className="space-y-3 md:hidden">
-                        {visiblePermissions.map((item) => {
+                        {filteredPermissions.map((item) => {
                             const key = `${item.module}/${item.operation}`;
                             const decision = role === 'admin' ? true : (configured.get(key) ?? false);
                             return (
@@ -225,7 +259,7 @@ export const AdminPermissionsPage: FC = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {visiblePermissions.map((item) => {
+                            {filteredPermissions.map((item) => {
                                 const key = `${item.module}/${item.operation}`;
                                 const decision = role === 'admin' ? true : (configured.get(key) ?? false);
                                 return (
@@ -273,6 +307,8 @@ export const AdminPermissionsPage: FC = () => {
                         </tbody>
                     </table>
                     </div>
+                        </>
+                    )}
                 </>
             )}
 

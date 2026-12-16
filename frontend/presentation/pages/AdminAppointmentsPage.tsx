@@ -12,6 +12,7 @@ import type { ClinicalRecord } from '../../infrastructure/managementApi';
 import type { Patient, Professional, RolePermission } from '../../domain/models/management';
 import { validateTextBounds } from '../../domain/models/validation';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { CollapsibleCard } from '../components/CollapsibleCard';
 
 type Props = { onNavigate?: (view: string) => void; isAdmin?: boolean };
 
@@ -236,11 +237,12 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
             {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
             {canCreateAppointments ? (
-                <form noValidate onSubmit={(event) => void submit(event)} className="grid gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                        <h2 className="text-lg font-bold text-[#102a36]">Programar nueva cita</h2>
-                        <p className="mt-1 text-xs text-slate-500">Los campos marcados con * son obligatorios.</p>
-                    </div>
+                <CollapsibleCard
+                    title="Programar nueva cita"
+                    subtitle="Los campos marcados con * son obligatorios."
+                    defaultOpen={false}
+                >
+                <form noValidate onSubmit={(event) => void submit(event)} className="grid gap-4 sm:grid-cols-2">
                     {patientsRestricted && (
                         <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">
                             El permiso para consultar pacientes está deshabilitado para tu rol; no se pueden listar pacientes disponibles.
@@ -284,6 +286,7 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
                         {saving ? 'Guardando…' : 'Crear cita'}
                     </button>
                 </form>
+                </CollapsibleCard>
             ) : (
                 <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                     La creación de nuevas citas está restringida para tu rol por la configuración de permisos.

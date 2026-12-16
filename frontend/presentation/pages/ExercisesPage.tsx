@@ -15,6 +15,7 @@ import {
 import type { ClinicalRecord, ExerciseCatalogItem, ExercisePlan } from '../../infrastructure/managementApi';
 import type { Patient, PatientHistory } from '../../domain/models/management';
 import { sanitizeDigits, validateIntRange, validateTextBounds } from '../../domain/models/validation';
+import { CollapsibleCard } from '../components/CollapsibleCard';
 
 type Props = { readOnly?: boolean };
 type PlanDraft = { frequency: string; sets: string; repetitions: string; durationMinutes: string; notes: string };
@@ -45,6 +46,8 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
 
     const [catalogDraft, setCatalogDraft] = useState(emptyCatalogDraft);
     const [editingCatalogId, setEditingCatalogId] = useState<string | null>(null);
+    const [catalogFormOpen, setCatalogFormOpen] = useState(false);
+    const [planFormOpen, setPlanFormOpen] = useState(false);
     const [planDraft, setPlanDraft] = useState<PlanDraft>(emptyPlanDraft);
     const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
 
@@ -259,6 +262,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
         });
         setError('');
         setNotice('');
+        setCatalogFormOpen(true);
         catalogFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
@@ -331,6 +335,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
         });
         setError('');
         setNotice('');
+        setPlanFormOpen(true);
         if (patientId === plan.patientId) {
             setExerciseId(plan.exerciseId);
         } else {
@@ -369,6 +374,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
         setPlanCategoryFilter('Todas');
         setExerciseId('');
         setPatientId(targetPatientId);
+        setPlanFormOpen(true);
         planFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
@@ -386,24 +392,22 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
             {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
 
             {!readOnly && (
-                <form noValidate ref={catalogFormRef} onSubmit={(event) => void submitCatalogExercise(event)} className="space-y-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h2 className="text-lg font-bold text-slate-900">
-                                {editingCatalogId ? 'Modificar ejercicio del catálogo' : 'Registrar nuevo ejercicio en el catálogo'}
-                            </h2>
-                            <p className="mt-1 text-sm text-slate-500">
-                                {editingCatalogId
-                                    ? 'Actualiza el nombre, categoría, guía técnica o alertas clínicas de este ejercicio. Los campos con * son obligatorios.'
-                                    : 'Registra nuevos ejercicios reutilizables con su guía técnica y alertas clínicas opcionales. Los campos con * son obligatorios.'}
-                            </p>
-                        </div>
-                        {editingCatalogId && (
+                <CollapsibleCard
+                    title={editingCatalogId ? 'Modificar ejercicio del catálogo' : 'Registrar nuevo ejercicio en el catálogo'}
+                    subtitle={editingCatalogId
+                        ? 'Actualiza el nombre, categoría, guía técnica o alertas clínicas de este ejercicio. Los campos con * son obligatorios.'
+                        : 'Registra nuevos ejercicios reutilizables con su guía técnica y alertas clínicas opcionales. Los campos con * son obligatorios.'}
+                    open={catalogFormOpen}
+                    onToggle={setCatalogFormOpen}
+                >
+                <form noValidate ref={catalogFormRef} onSubmit={(event) => void submitCatalogExercise(event)} className="space-y-5">
+                    {editingCatalogId && (
+                        <div className="flex justify-end">
                             <button type="button" onClick={cancelEditCatalog} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
                                 Cancelar edición
                             </button>
-                        )}
-                    </div>
+                        </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="text-sm font-semibold text-slate-700">Nombre del ejercicio *
                             <input
@@ -461,27 +465,26 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                         )}
                     </div>
                 </form>
+                </CollapsibleCard>
             )}
 
             {!readOnly && (
-                <form noValidate ref={planFormRef} onSubmit={(event) => void submitPlan(event)} className="space-y-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h2 className="text-lg font-bold text-slate-900">
-                                {editingPlanId ? 'Modificar ejercicio en la rutina' : 'Crear rutina y agregar ejercicios al paciente'}
-                            </h2>
-                            <p className="mt-1 text-sm text-slate-500">
-                                {editingPlanId
-                                    ? 'Ajusta la frecuencia, carga, duración o indicaciones según la evolución del paciente. Los campos con * son obligatorios.'
-                                    : 'Selecciona un adulto mayor para revisar sus antecedentes, filtrar por categoría y configurar cada ejercicio de su rutina. Los campos con * son obligatorios.'}
-                            </p>
-                        </div>
-                        {editingPlanId && (
+                <CollapsibleCard
+                    title={editingPlanId ? 'Modificar ejercicio en la rutina' : 'Crear rutina y agregar ejercicios al paciente'}
+                    subtitle={editingPlanId
+                        ? 'Ajusta la frecuencia, carga, duración o indicaciones según la evolución del paciente. Los campos con * son obligatorios.'
+                        : 'Selecciona un adulto mayor para revisar sus antecedentes, filtrar por categoría y configurar cada ejercicio de su rutina. Los campos con * son obligatorios.'}
+                    open={planFormOpen}
+                    onToggle={setPlanFormOpen}
+                >
+                <form noValidate ref={planFormRef} onSubmit={(event) => void submitPlan(event)} className="space-y-5">
+                    {editingPlanId && (
+                        <div className="flex justify-end">
                             <button type="button" onClick={cancelEditPlan} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
                                 Cancelar modificación
                             </button>
-                        )}
-                    </div>
+                        </div>
+                    )}
 
                     <div className="grid gap-4 sm:grid-cols-3">
                         <label className="text-sm font-semibold text-slate-700">Paciente *
@@ -660,6 +663,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                         )}
                     </div>
                 </form>
+                </CollapsibleCard>
             )}
 
             <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
