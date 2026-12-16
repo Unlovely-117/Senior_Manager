@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FC } from 'react';
-import { listAppointments, listExercisePlans, listPatients } from '../../application/managementService';
-import type { ClinicalRecord, ExercisePlan } from '../../infrastructure/managementApi';
+import { listAppointments, listClinicalSessions, listExercisePlans, listPatients } from '../../application/managementService';
+import type { ClinicalRecord, ClinicalSession, ExercisePlan } from '../../infrastructure/managementApi';
 import type { Patient } from '../../domain/models/management';
 
 type ProfessionalDashboardPageProps = {
@@ -10,6 +10,7 @@ type ProfessionalDashboardPageProps = {
 export const ProfessionalDashboardPage: FC<ProfessionalDashboardPageProps> = ({ onNavigate }) => {
     const [patients, setPatients] = useState<Patient[]>([]);
     const [appointments, setAppointments] = useState<ClinicalRecord[]>([]);
+    const [sessions, setSessions] = useState<ClinicalSession[]>([]);
     const [plans, setPlans] = useState<ExercisePlan[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -18,12 +19,13 @@ export const ProfessionalDashboardPage: FC<ProfessionalDashboardPageProps> = ({ 
         let current = true;
         setLoading(true);
         setError('');
-        Promise.allSettled([listPatients(), listAppointments(), listExercisePlans()])
-            .then(([patientsRes, appointmentsRes, plansRes]) => {
+        Promise.allSettled([listPatients(), listAppointments(), listExercisePlans(), listClinicalSessions()])
+            .then(([patientsRes, appointmentsRes, plansRes, sessionsRes]) => {
                 if (!current) return;
                 if (patientsRes.status === 'fulfilled') setPatients(patientsRes.value);
                 if (appointmentsRes.status === 'fulfilled') setAppointments(appointmentsRes.value);
                 if (plansRes.status === 'fulfilled') setPlans(plansRes.value);
+                if (sessionsRes.status === 'fulfilled') setSessions(sessionsRes.value);
 
                 if (patientsRes.status === 'rejected' && appointmentsRes.status === 'rejected' && plansRes.status === 'rejected') {
                     const reason = patientsRes.reason;
@@ -41,6 +43,10 @@ export const ProfessionalDashboardPage: FC<ProfessionalDashboardPageProps> = ({ 
         () => appointments.filter((item) => item.notes === 'PROGRAMADA' || item.notes === 'EN_PROGRESO'),
         [appointments],
     );
+    const scheduledSessions = useMemo(
+        () => sessions.filter((item) => item.status === 'PROGRAMADA'),
+        [sessions],
+    );
     const patientsWithRoutines = useMemo(
         () => new Set(activePlans.map((plan) => plan.patientId)).size,
         [activePlans],
@@ -55,11 +61,11 @@ export const ProfessionalDashboardPage: FC<ProfessionalDashboardPageProps> = ({ 
             view: 'mis-pacientes',
         },
         {
-            label: 'Sesiones programadas',
-            value: scheduledAppointments.length,
-            detail: `${appointments.length} citas o sesiones totales`,
+            label: 'Sesiones y citas programadas',
+            value: scheduledAppointments.length + scheduledSessions.length,
+            detail: `${scheduledAppointments.length} citas · ${scheduledSessions.length} sesiones clínicas`,
             tint: 'bg-cyan-50 text-cyan-700',
-            view: 'agenda',
+            view: 'sesiones',
         },
         {
             label: 'Ejercicios en rutinas activas',

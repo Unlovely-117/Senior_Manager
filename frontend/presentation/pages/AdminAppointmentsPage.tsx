@@ -10,6 +10,7 @@ import {
 } from '../../application/managementService';
 import type { ClinicalRecord } from '../../infrastructure/managementApi';
 import type { Patient, Professional, RolePermission } from '../../domain/models/management';
+import { validateTextBounds } from '../../domain/models/validation';
 
 type Props = { onNavigate?: (view: string) => void; isAdmin?: boolean };
 
@@ -43,6 +44,7 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
     const [professionals, setProfessionals] = useState<Professional[]>([]);
     const [myPermissions, setMyPermissions] = useState<RolePermission[] | null>(null);
     const [appointmentsRestricted, setAppointmentsRestricted] = useState(false);
+    const [patientSearch, setPatientSearch] = useState('');
     const [patientsRestricted, setPatientsRestricted] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -130,6 +132,11 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
             setError('Completa todos los campos obligatorios (*) para programar la cita.');
             return;
         }
+        const reasonErr = validateTextBounds(reason, 'El motivo de la cita', 3, 500);
+        if (reasonErr) {
+            setError(reasonErr);
+            return;
+        }
         const parsedDate = new Date(rawDate);
         if (Number.isNaN(parsedDate.getTime())) {
             setError('Selecciona una fecha y hora válida.');
@@ -200,14 +207,26 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
 
     return (
         <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
-            <header>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0d7377]">Agenda</p>
-                <h1 className="mt-2 text-3xl font-bold text-[#102a36]">Citas médicas</h1>
-                <p className="mt-2 text-sm text-slate-500">
-                    {isAdmin
-                        ? 'Administra citas guardadas en PostgreSQL.'
-                        : 'Agenda y gestiona el progreso de citas para tus pacientes con asignación activa.'}
-                </p>
+            <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0d7377]">Agenda</p>
+                    <h1 className="mt-2 text-3xl font-bold text-[#102a36]">Citas médicas</h1>
+                    <p className="mt-2 text-sm text-slate-500">
+                        {isAdmin
+                            ? 'Administra citas guardadas en PostgreSQL.'
+                            : 'Agenda y gestiona el progreso de citas para tus pacientes con asignación activa.'}
+                    </p>
+                </div>
+                <label className="w-full sm:w-72">
+                    <span className="sr-only">Buscar paciente en agenda</span>
+                    <input
+                        type="search"
+                        value={patientSearch}
+                        onChange={(e) => setPatientSearch(e.target.value)}
+                        placeholder="Buscar paciente por nombre o documento…"
+                        className={inputClass}
+                    />
+                </label>
             </header>
 
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -228,7 +247,12 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
                         Paciente *
                         <select required name="patientId" className={inputClass}>
                             <option value="">Selecciona un paciente</option>
-                            {patients.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+                            {patients
+                                .filter((p) => {
+                                    const term = patientSearch.trim().toLowerCase();
+                                    return !term || p.fullName.toLowerCase().includes(term) || p.document.toLowerCase().includes(term);
+                                })
+                                .map((p) => <option key={p.id} value={p.id}>{p.fullName} · {p.document}</option>)}
                         </select>
                     </label>
                     {isAdmin && (
@@ -277,7 +301,12 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
                     <p className="p-6 text-center text-sm text-slate-500">No hay citas registradas.</p>
                 ) : (
                     <div className="divide-y divide-slate-100">
-                        {items.map((item) => {
+                        {items
+                            .filter((item) => {
+                                const term = patientSearch.trim().toLowerCase();
+                                return !term || item.patientName.toLowerCase().includes(term) || item.item.toLowerCase().includes(term);
+                            })
+                            .map((item) => {
                             const badge = statusMeta(item.notes);
                             const isOpen = item.notes === 'PROGRAMADA' || item.notes === 'EN_PROGRESO';
                             const canOperate = canUpdateAppointments && item.patientActive !== false && isOpen;

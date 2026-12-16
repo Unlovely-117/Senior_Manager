@@ -5,6 +5,7 @@ import {
     isValidProfessionalSpecialty,
     type ProfessionalSelfProfile,
 } from '../../domain/models/management';
+import { sanitizeDigits, validateDigitsBounds, validateTextBounds } from '../../domain/models/validation';
 
 const emptyProfile: ProfessionalSelfProfile = {
     exists: false, name: '', document: '', email: '', phone: '', specialty: '', licenseNumber: '',
@@ -53,6 +54,15 @@ export const ProfessionalProfilePage: FC = () => {
         }
         if (!isValidProfessionalSpecialty(specialty)) {
             setError('Selecciona una profesión o especialidad válida (no puede contener números).');
+            return;
+        }
+        const docErr = validateDigitsBounds(document, 'El documento de identidad', 6, 12);
+        const phoneErr = validateDigitsBounds(phone, 'El teléfono de contacto', 7, 10);
+        const licenseErr = validateTextBounds(licenseNumber, 'El número de tarjeta o registro profesional', 4, 50);
+        const eduErr = validateTextBounds(education, 'La formación académica', 5, 300);
+        const boundErr = docErr || phoneErr || licenseErr || eduErr;
+        if (boundErr) {
+            setError(boundErr);
             return;
         }
 
@@ -111,8 +121,8 @@ export const ProfessionalProfilePage: FC = () => {
                         <div className="grid gap-4 sm:grid-cols-2">
                             <label className="text-xs font-semibold text-gray-600">Nombre completo<input className={`${inputClass} opacity-75`} value={profile.name} readOnly /></label>
                             <label className="text-xs font-semibold text-gray-600">Correo de acceso<input className={`${inputClass} opacity-75`} value={profile.email} readOnly /></label>
-                            <label className="text-xs font-semibold text-gray-600">Documento de identidad *<input required maxLength={40} className={inputClass} value={profile.document} onChange={(event) => update('document', event.target.value)} /></label>
-                            <label className="text-xs font-semibold text-gray-600">Teléfono de contacto *<input required type="tel" maxLength={40} className={inputClass} value={profile.phone} onChange={(event) => update('phone', event.target.value)} /></label>
+                            <label className="text-xs font-semibold text-gray-600">Documento de identidad (6–12 dígitos) *<input required inputMode="numeric" maxLength={12} className={inputClass} value={profile.document} onChange={(event) => update('document', sanitizeDigits(event.target.value, 12))} /></label>
+                            <label className="text-xs font-semibold text-gray-600">Teléfono de contacto (7–10 dígitos) *<input required type="tel" inputMode="numeric" maxLength={10} className={inputClass} value={profile.phone} onChange={(event) => update('phone', sanitizeDigits(event.target.value, 10))} /></label>
                         </div>
                     </section>
                     <section className="space-y-4 border-t border-gray-100 pt-5" aria-labelledby="credentials-heading">
@@ -133,7 +143,7 @@ export const ProfessionalProfilePage: FC = () => {
                                     ))}
                                 </select>
                             </label>
-                            <label className="text-xs font-semibold text-gray-600">Número de tarjeta o registro profesional *<input required maxLength={100} className={inputClass} value={profile.licenseNumber} onChange={(event) => update('licenseNumber', event.target.value)} /></label>
+                            <label className="text-xs font-semibold text-gray-600">Número de tarjeta o registro profesional (4–50 caracteres) *<input required minLength={4} maxLength={50} className={inputClass} value={profile.licenseNumber} onChange={(event) => update('licenseNumber', event.target.value.slice(0, 50))} /></label>
                         </div>
                         <label className="block text-xs font-semibold text-gray-600">Formación académica *<textarea required maxLength={300} rows={2} className={inputClass} value={profile.education} onChange={(event) => update('education', event.target.value)} placeholder="Títulos, institución y año" /></label>
                         <label className="block text-xs font-semibold text-gray-600">Experiencia relevante (opcional)<textarea maxLength={2000} rows={3} className={inputClass} value={profile.experience} onChange={(event) => update('experience', event.target.value)} placeholder="Experiencia relacionada con la atención de adultos mayores" /></label>

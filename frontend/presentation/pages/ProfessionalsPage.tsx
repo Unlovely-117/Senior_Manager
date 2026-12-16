@@ -15,6 +15,12 @@ import {
     isValidProfessionalSpecialty,
     type Professional,
 } from '../../domain/models/management';
+import {
+    sanitizeDigits,
+    sanitizeLettersOnly,
+    validateDigitsBounds,
+    validateTextBounds,
+} from '../../domain/models/validation';
 
 type ProfessionalForm = {
     name: string;
@@ -159,6 +165,15 @@ export const ProfessionalsPage: FC = () => {
         }
         if (editingDocument !== null && !isValidPersonName(name)) {
             setFormError('El nombre del profesional solo debe contener letras y espacios (sin números).');
+            return;
+        }
+        const docErr = validateDigitsBounds(document, 'El documento', 6, 12);
+        const phoneErr = validateDigitsBounds(phone, 'El teléfono', 7, 10);
+        const licenseErr = validateTextBounds(licenseNumber, 'El número de tarjeta o registro profesional', 4, 50);
+        const eduErr = validateTextBounds(education, 'La formación académica', 5, 300);
+        const boundErr = docErr || phoneErr || licenseErr || eduErr;
+        if (boundErr) {
+            setFormError(boundErr);
             return;
         }
 
@@ -380,16 +395,16 @@ export const ProfessionalsPage: FC = () => {
                     ) : null}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="space-y-1.5 text-xs font-semibold text-gray-600">Nombre de la cuenta{editingDocument !== null && !linkedProfiles.some((professional) => professional.document === editingDocument) ? ' *' : ''}
-                            <input required maxLength={100} readOnly={editingDocument === null || linkedProfiles.some((professional) => professional.document === editingDocument)} className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-70`} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+                            <input required maxLength={100} readOnly={editingDocument === null || linkedProfiles.some((professional) => professional.document === editingDocument)} className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-70`} value={draft.name} onChange={(event) => setDraft({ ...draft, name: sanitizeLettersOnly(event.target.value, 100) })} />
                         </label>
-                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Documento *
-                            <input required maxLength={40} disabled={editingDocument !== null} className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`} value={draft.document} onChange={(event) => setDraft({ ...draft, document: event.target.value })} />
+                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Documento (6–12 dígitos) *
+                            <input required inputMode="numeric" maxLength={12} disabled={editingDocument !== null} className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`} value={draft.document} onChange={(event) => setDraft({ ...draft, document: sanitizeDigits(event.target.value, 12) })} />
                         </label>
                         <label className="space-y-1.5 text-xs font-semibold text-gray-600">Correo de la cuenta
                             <input type="text" maxLength={120} readOnly className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-70`} value={draft.email} />
                         </label>
-                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Teléfono *
-                            <input required type="tel" maxLength={40} className={inputClass} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
+                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Teléfono (7–10 dígitos) *
+                            <input required type="tel" inputMode="numeric" maxLength={10} className={inputClass} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: sanitizeDigits(event.target.value, 10) })} />
                         </label>
                         <label className="space-y-1.5 text-xs font-semibold text-gray-600">Profesión o especialidad *
                             <select
@@ -407,8 +422,8 @@ export const ProfessionalsPage: FC = () => {
                                 ))}
                             </select>
                         </label>
-                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Tarjeta o registro profesional *
-                            <input required maxLength={100} className={inputClass} value={draft.licenseNumber} onChange={(event) => setDraft({ ...draft, licenseNumber: event.target.value })} />
+                        <label className="space-y-1.5 text-xs font-semibold text-gray-600">Tarjeta o registro profesional (4–50 caracteres) *
+                            <input required minLength={4} maxLength={50} className={inputClass} value={draft.licenseNumber} onChange={(event) => setDraft({ ...draft, licenseNumber: event.target.value.slice(0, 50) })} />
                         </label>
                     </div>
                     <label className="mt-4 block space-y-1.5 text-xs font-semibold text-gray-600">Formación académica *

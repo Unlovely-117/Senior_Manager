@@ -10,10 +10,13 @@ const items = [
     { id: 'profesionales', label: 'Profesionales', icon: '✚' },
     { id: 'adultos', label: 'Adultos mayores', icon: '♡' },
     { id: 'citas', label: 'Citas médicas', icon: '◷' },
+    { id: 'sesiones', label: 'Sesiones clínicas', icon: '✦' },
+    { id: 'cuidado-diario', label: 'Cuidado diario', icon: '♥' },
     { id: 'ejercicios', label: 'Ejercicios', icon: '↗' },
     { id: 'usuarios', label: 'Usuarios y roles', icon: '◎' },
     { id: 'asignaciones', label: 'Asignaciones', icon: '↔' },
     { id: 'permisos', label: 'Permisos', icon: '◇' },
+    { id: 'auditoria', label: 'Auditoría y RLS', icon: '⚑' },
 ];
 
 export const AdminMenu: React.FC<AdminMenuProps> = ({ currentView, onSelectView }) => (

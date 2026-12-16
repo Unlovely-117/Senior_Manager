@@ -75,3 +75,25 @@ html[data-theme="dark"] .text-amber-950 { color: #f5d48b !important; }
 html[data-theme="dark"] .text-teal-950,
 html[data-theme="dark"] .text-cyan-950 { color: #b6ece8 !important; }
 html[data-theme="dark"] .text-green-800 { color: #82dfbf !important; }
+
+@media (max-width: 768px) {
+  button, input, select, textarea {
+    min-height: 44px;
+  }
+}
+
+@media print {
+  aside, header, footer, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+}

@@ -35,8 +35,8 @@ public final class Paciente {
     public static void validarDatosRegistro(String nombreCompleto, String documento, LocalDate fechaNacimiento,
             String telefono, String direccion, String observaciones) {
         String nombre = required(nombreCompleto, "El nombre completo es obligatorio.");
-        if (nombre.length() < 3 || nombre.length() > 120) {
-            throw new IllegalArgumentException("El nombre completo debe tener entre 3 y 120 caracteres.");
+        if (nombre.length() < 3 || nombre.length() > 120 || !nombre.matches("^[\\p{L} ]+$")) {
+            throw new IllegalArgumentException("El nombre completo debe contener solo letras y espacios (entre 3 y 120 caracteres).");
         }
         String doc = required(documento, "El documento de identidad es obligatorio.");
         if (!doc.matches("^\\d{6,10}$")) {

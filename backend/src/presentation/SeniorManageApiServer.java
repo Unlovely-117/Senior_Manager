@@ -281,6 +281,26 @@ public final class SeniorManageApiServer {
                 if (session != null) handleClinicalFollowUp(exchange, method, segments, "citas".equals(segments[0]), session);
                 return;
             }
+            if (segments.length > 0 && "enfermedades".equals(segments[0])) {
+                Session session = requireSession(exchange);
+                if (session != null) handleDiseaseCatalog(exchange, method, segments, session);
+                return;
+            }
+            if (segments.length > 0 && "sesiones".equals(segments[0])) {
+                Session session = requireSession(exchange);
+                if (session != null) handleClinicalSessions(exchange, method, segments, session);
+                return;
+            }
+            if (segments.length > 0 && "cuidado-diario".equals(segments[0])) {
+                Session session = requireSession(exchange);
+                if (session != null) handleDailyCare(exchange, method, segments, session);
+                return;
+            }
+            if (segments.length > 0 && "auditoria".equals(segments[0])) {
+                Session session = requireSession(exchange);
+                if (session != null) handleAuditRoutes(exchange, method, segments, session);
+                return;
+            }
             sendError(exchange, 404, "Ruta no encontrada.");
         } catch (IllegalArgumentException exception) {
             sendError(exchange, 400, exception.getMessage());
@@ -530,11 +550,11 @@ public final class SeniorManageApiServer {
             return;
         }
         Map<String, String> form = readForm(exchange);
-        String document = boundedText(form, "document", 40, true);
-        String phone = boundedText(form, "phone", 40, true);
+        String document = validateDigits(form, "document", 6, 12, "El documento de identidad");
+        String phone = validateDigits(form, "phone", 7, 10, "El teléfono de contacto");
         String specialty = validateSpecialty(form, "specialty");
-        String license = boundedText(form, "licenseNumber", 100, true);
-        String education = boundedText(form, "education", 300, true);
+        String license = boundedTextMinMax(form, "licenseNumber", 4, 50, "El número de tarjeta o registro profesional");
+        String education = boundedTextMinMax(form, "education", 5, 300, "La formación académica");
         String experience = boundedText(form, "experience", 2000, false);
         String biography = boundedText(form, "biography", 2000, false);
 
@@ -571,6 +591,48 @@ public final class SeniorManageApiServer {
                 "La profesión o especialidad debe tener al menos 3 letras y no puede contener números ni caracteres especiales.");
         }
         return value;
+    }
+
+    private String boundedTextMinMax(Map<String, String> form, String key, int minLength, int maxLength, String label) {
+        String value = boundedText(form, key, maxLength, true);
+        if (value.length() < minLength) {
+            throw new IllegalArgumentException(label + " debe tener al menos " + minLength + " caracteres.");
+        }
+        return value;
+    }
+
+    private String validateDigits(Map<String, String> form, String key, int minLength, int maxLength, String label) {
+        String value = boundedText(form, key, maxLength, true);
+        if (!value.matches("^\\d{" + minLength + "," + maxLength + "}$")) {
+            throw new IllegalArgumentException(label + " debe contener únicamente números (" + minLength + " a " + maxLength + " dígitos).");
+        }
+        return value;
+    }
+
+    private int requiredBoundedInt(Map<String, String> form, String key, int min, int max, String label) {
+        String raw = required(form, key);
+        try {
+            int val = Integer.parseInt(raw);
+            if (val < min || val > max) {
+                throw new IllegalArgumentException(label + " debe estar entre " + min + " y " + max + ".");
+            }
+            return val;
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException(label + " debe ser un número entero válido.");
+        }
+    }
+
+    private double requiredBoundedDecimal(Map<String, String> form, String key, double min, double max, String label) {
+        String raw = required(form, key).replace(',', '.');
+        try {
+            double val = Double.parseDouble(raw);
+            if (Double.isNaN(val) || val < min || val > max) {
+                throw new IllegalArgumentException(label + " debe estar entre " + min + " y " + max + ".");
+            }
+            return Math.round(val * 10.0) / 10.0;
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException(label + " debe ser un número válido.");
+        }
     }
 
     private String validatePersonName(Map<String, String> form, String key) {
@@ -672,9 +734,9 @@ public final class SeniorManageApiServer {
         }
         if (segments.length == 1 && "POST".equals(method)) {
             Map<String, String> form = readForm(exchange);
-            String document = requiredRecordField(form, "document");
+            String document = validateDigits(form, "document", 6, 12, "El documento de identidad");
             String email = normalizeEmail(requiredRecordField(form, "email"));
-            String phone = requiredRecordField(form, "phone");
+            String phone = validateDigits(form, "phone", 7, 10, "El teléfono de contacto");
             Usuario account = users.buscarUsuarioPorCorreo(email);
             if (account == null || account.getRol() != Rol.PROFESIONAL) {
                 sendError(exchange, 409, "Primero crea una cuenta con rol profesional en Usuarios y roles.");
@@ -690,8 +752,8 @@ public final class SeniorManageApiServer {
             }
             Profesional profile = new Profesional(account.getNombre(), document, account.getCorreo(), phone);
             profile.setFichaProfesional(
-                validateSpecialty(form, "specialty"), boundedText(form, "licenseNumber", 100, true),
-                boundedText(form, "education", 300, true), boundedText(form, "experience", 2000, false),
+                validateSpecialty(form, "specialty"), boundedTextMinMax(form, "licenseNumber", 4, 50, "El número de tarjeta o registro profesional"),
+                boundedTextMinMax(form, "education", 5, 300, "La formación académica"), boundedText(form, "experience", 2000, false),
                 boundedText(form, "biography", 2000, false), "SIN_PRESENTAR", null);
             profile.setActivo(account.isActivo());
             professionals.registrarProfesional(profile);
@@ -735,7 +797,7 @@ public final class SeniorManageApiServer {
                 String email = requestedEmail.equalsIgnoreCase(existing.getCorreo())
                     ? existing.getCorreo()
                     : validateEmail(requestedEmail);
-                String phone = requiredRecordField(form, "phone");
+                String phone = validateDigits(form, "phone", 7, 10, "El teléfono de contacto");
                 Usuario linkedAccount = users.buscarUsuarioPorCorreo(existing.getCorreo());
                 if (linkedAccount != null && linkedAccount.getRol() == Rol.PROFESIONAL) {
                     name = linkedAccount.getNombre();
@@ -745,8 +807,8 @@ public final class SeniorManageApiServer {
                 existing.setCorreo(email);
                 existing.setTelefono(phone);
                 existing.setFichaProfesional(
-                    validateSpecialty(form, "specialty"), boundedText(form, "licenseNumber", 100, true),
-                    boundedText(form, "education", 300, true), boundedText(form, "experience", 2000, false),
+                    validateSpecialty(form, "specialty"), boundedTextMinMax(form, "licenseNumber", 4, 50, "El número de tarjeta o registro profesional"),
+                    boundedTextMinMax(form, "education", 5, 300, "La formación académica"), boundedText(form, "experience", 2000, false),
                     boundedText(form, "biography", 2000, false), existing.getEstadoVerificacion(), existing.getNotaRevision());
                 if (professionalRepository.actualizar(existing)) {
                     sendMessage(exchange, 200, "Profesional actualizado.");
@@ -1269,8 +1331,9 @@ public final class SeniorManageApiServer {
                     sendError(exchange, 409, "El profesional seleccionado ya tiene una cita asignada en ese mismo día y hora. Selecciona un horario en el que esté libre.");
                     return;
                 }
+                String reason = boundedTextMinMax(form, "item", 3, 500, "El motivo de la cita");
                 String sql="INSERT INTO citas(id,paciente_id,profesional_id,fecha_hora,motivo,creado_por) VALUES(?,?,?,?::timestamptz,?,?) RETURNING id";
-                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setObject(3,profUuid);q.setString(4,validatedDate);q.setString(5,required(form,"item"));q.setObject(6,actor);q.executeQuery().close();sendMessage(exchange,201,"Cita creada.");}
+                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setObject(3,profUuid);q.setString(4,validatedDate);q.setString(5,reason);q.setObject(6,actor);q.executeQuery().close();sendMessage(exchange,201,"Cita creada.");}
                 catch(SQLException e){throw new PersistenceException("No se pudo crear la cita.",e);}
             } else {
                 String sql="INSERT INTO seguimientos_ejercicios(id,paciente_id,ejercicio,notas,registrado_por) VALUES(?,?,?,?,?)";
@@ -1400,9 +1463,9 @@ public final class SeniorManageApiServer {
 
     private void createExerciseCatalogItem(HttpExchange exchange) throws IOException {
         Map<String, String> form = readForm(exchange);
-        String name = boundedText(form, "name", 120, true);
-        String category = boundedText(form, "category", 60, true);
-        String description = boundedText(form, "description", 500, true);
+        String name = boundedTextMinMax(form, "name", 3, 120, "El nombre del ejercicio");
+        String category = boundedTextMinMax(form, "category", 3, 60, "La categoría");
+        String description = boundedTextMinMax(form, "description", 10, 500, "La descripción");
         String rawRestrictions = boundedText(form, "restrictions", 1000, false);
 
         String baseSlug = normalizeClinicalText(name).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
@@ -1450,9 +1513,9 @@ public final class SeniorManageApiServer {
             throw new IllegalArgumentException("El identificador del ejercicio es obligatorio.");
         }
         Map<String, String> form = readForm(exchange);
-        String name = boundedText(form, "name", 120, true);
-        String category = boundedText(form, "category", 60, true);
-        String description = boundedText(form, "description", 500, true);
+        String name = boundedTextMinMax(form, "name", 3, 120, "El nombre del ejercicio");
+        String category = boundedTextMinMax(form, "category", 3, 60, "La categoría");
+        String description = boundedTextMinMax(form, "description", 10, 500, "La descripción");
         String rawRestrictions = boundedText(form, "restrictions", 1000, false);
         java.util.LinkedHashSet<String> restrictions = parseRestrictions(rawRestrictions);
 
@@ -1524,7 +1587,7 @@ public final class SeniorManageApiServer {
             sendError(exchange, 409, "Alerta clínica: no asignes este ejercicio. Coincide con antecedentes registrados (" + details + "); solicita valoración del profesional tratante.");
             return;
         }
-        String frequency = boundedText(form, "frequency", 120, true);
+        String frequency = boundedTextMinMax(form, "frequency", 3, 120, "La frecuencia");
         String notes = boundedText(form, "notes", 2000, false);
         Integer sets = optionalBoundedInteger(form, "sets", 1, 20);
         Integer repetitions = optionalBoundedInteger(form, "repetitions", 1, 200);
@@ -1771,6 +1834,9 @@ public final class SeniorManageApiServer {
                 && !assignmentManagement.puedeAcceder(session.email, associatedPatient.getId())) {
             sendError(exchange, 403, "El paciente no esta asignado al profesional autenticado."); return;
         }
+        if (session.role == Rol.CUIDADOR && !"GET".equals(method)) {
+            sendError(exchange, 403, "El rol Cuidador solo puede consultar datos del paciente."); return;
+        }
 
         if (patientRoot) {
             if (segments.length == 1 && "GET".equals(method)) {
@@ -1824,8 +1890,11 @@ public final class SeniorManageApiServer {
             } else if (segments.length == 3 && "antecedentes".equals(segments[2]) && "POST".equals(method)) {
                 Map<String, String> form = readForm(exchange);
                 try {
-                    Antecedente created = historyManagement.registrar(associatedPatient.getId(), required(form, "type"),
-                        required(form, "description"), requiredDate(form.get("date")));
+                    Antecedente created = historyManagement.registrar(
+                        associatedPatient.getId(),
+                        boundedTextMinMax(form, "type", 3, 80, "El tipo de antecedente"),
+                        boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
+                        requiredDate(form.get("date")));
                     sendJson(exchange, 201, serializeAntecedent(created));
                 } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
             }
@@ -1836,8 +1905,11 @@ public final class SeniorManageApiServer {
         } else if ("PUT".equals(method)) {
             Map<String, String> form = readForm(exchange);
             try {
-                boolean updated = historyManagement.actualizar(linkedHistory.getId(), required(form, "type"),
-                    required(form, "description"), requiredDate(form.get("date")));
+                boolean updated = historyManagement.actualizar(
+                    linkedHistory.getId(),
+                    boundedTextMinMax(form, "type", 3, 80, "El tipo de antecedente"),
+                    boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
+                    requiredDate(form.get("date")));
                 if (!updated) sendError(exchange, 404, "Antecedente no encontrado.");
                 else sendJson(exchange, 200, serializeAntecedent(historyManagement.buscar(linkedHistory.getId()).orElseThrow()));
             } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
@@ -1997,7 +2069,531 @@ public final class SeniorManageApiServer {
 
     private LocalDate requiredDate(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("La fecha del antecedente es obligatoria.");
-        return optionalDate(value);
+        LocalDate parsed = optionalDate(value);
+        if (parsed != null && parsed.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("La fecha del antecedente no puede ser futura.");
+        }
+        if (parsed != null && parsed.isBefore(LocalDate.of(1900, 1, 1))) {
+            throw new IllegalArgumentException("La fecha del antecedente no es válida.");
+        }
+        return parsed;
+    }
+
+    private void applyRlsContext(Connection c, Session session) throws SQLException {
+        if (session == null) return;
+        try (PreparedStatement s = c.prepareStatement("SELECT set_config('app.user_email', ?, true), set_config('app.user_role', ?, true)")) {
+            s.setString(1, session.email);
+            s.setString(2, session.role.name());
+            s.execute();
+        } catch (SQLException ignored) {
+            // Best-effort RLS context setting.
+        }
+    }
+
+    private void recordAuditEvent(Session session, String action, String entity, String entityId, String summary) {
+        if (session == null) return;
+        String sql = "INSERT INTO auditoria_eventos (id, actor_correo, actor_rol, accion, entidad, entidad_id, resumen) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (Connection c = jdbcConnections.open(); PreparedStatement s = c.prepareStatement(sql)) {
+            s.setObject(1, UUID.randomUUID());
+            s.setString(2, session.email);
+            s.setString(3, session.role.name());
+            s.setString(4, action);
+            s.setString(5, entity);
+            s.setString(6, entityId == null ? "" : entityId);
+            s.setString(7, summary == null ? "" : summary);
+            s.executeUpdate();
+        } catch (SQLException ignored) {
+            // Do not break clinical operation if audit table is not yet migrated in a local dev DB.
+        }
+    }
+
+    private void handleDiseaseCatalog(HttpExchange exchange, String method, String[] segments, Session session) throws IOException {
+        if (!requireVerifiedProfessional(exchange, session)) return;
+        if (segments.length == 2 && "catalogo".equals(segments[1]) && "GET".equals(method)) {
+            if (!authorization.isAllowed(session.role, "ENFERMEDADES", "READ", permissionRepository)) {
+                sendError(exchange, 403, "La configuración de permisos no autoriza consultar enfermedades.");
+                return;
+            }
+            String sql = "SELECT id, nombre, categoria, descripcion, restricciones_sugeridas FROM catalogo_enfermedades WHERE activo ORDER BY categoria, nombre";
+            try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(sql); ResultSet r = q.executeQuery()) {
+                StringBuilder out = new StringBuilder("[");
+                boolean first = true;
+                while (r.next()) {
+                    java.sql.Array arr = r.getArray("restricciones_sugeridas");
+                    Object[] terms = arr == null ? new Object[0] : (Object[]) arr.getArray();
+                    List<String> list = new java.util.ArrayList<>();
+                    for (Object t : terms) {
+                        String val = String.valueOf(t).trim();
+                        if (!val.isEmpty()) list.add(val);
+                    }
+                    if (arr != null) arr.free();
+                    if (!first) out.append(',');
+                    first = false;
+                    out.append("{\"id\":").append(json(r.getString("id")))
+                        .append(",\"name\":").append(json(r.getString("nombre")))
+                        .append(",\"category\":").append(json(r.getString("categoria")))
+                        .append(",\"description\":").append(json(r.getString("descripcion")))
+                        .append(",\"suggestedRestrictions\":").append(jsonArray(list))
+                        .append('}');
+                }
+                sendJson(exchange, 200, out.append(']').toString());
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo consultar el catálogo de enfermedades.", e);
+            }
+            return;
+        }
+        if (segments.length == 2 && "catalogo".equals(segments[1]) && "POST".equals(method)) {
+            if (!authorization.isAllowed(session.role, "ENFERMEDADES", "CREATE", permissionRepository)) {
+                sendError(exchange, 403, "La configuración de permisos no autoriza registrar enfermedades.");
+                return;
+            }
+            Map<String, String> form = readForm(exchange);
+            String name = boundedTextMinMax(form, "name", 3, 120, "El nombre de la enfermedad o condición");
+            String category = boundedTextMinMax(form, "category", 3, 60, "La categoría");
+            String description = boundedTextMinMax(form, "description", 5, 500, "La descripción");
+            String rawRestrictions = boundedText(form, "restrictions", 1000, false);
+            java.util.LinkedHashSet<String> restrictions = parseRestrictions(rawRestrictions);
+            String baseSlug = normalizeClinicalText(name).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+            if (baseSlug.isEmpty()) baseSlug = "condicion";
+            if (baseSlug.length() > 60) baseSlug = baseSlug.substring(0, 60).replaceAll("-+$", "");
+            try (Connection c = jdbcConnections.open()) {
+                String id = baseSlug;
+                try (PreparedStatement ex = c.prepareStatement("SELECT 1 FROM catalogo_enfermedades WHERE id = ?")) {
+                    ex.setString(1, id);
+                    try (ResultSet r = ex.executeQuery()) {
+                        if (r.next()) id = baseSlug + "-" + UUID.randomUUID().toString().substring(0, 6);
+                    }
+                }
+                java.sql.Array arr = c.createArrayOf("text", restrictions.toArray(new String[0]));
+                try (PreparedStatement ins = c.prepareStatement(
+                        "INSERT INTO catalogo_enfermedades(id, nombre, categoria, descripcion, restricciones_sugeridas, activo) VALUES(?, ?, ?, ?, ?, TRUE)")) {
+                    ins.setString(1, id);
+                    ins.setString(2, name);
+                    ins.setString(3, category);
+                    ins.setString(4, description);
+                    ins.setArray(5, arr);
+                    ins.executeUpdate();
+                } finally {
+                    arr.free();
+                }
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo guardar la enfermedad en el catálogo.", e);
+            }
+            recordAuditEvent(session, "CREATE", "ENFERMEDAD", name, "Condición agregada al catálogo clínico");
+            sendMessage(exchange, 201, "Condición registrada en el catálogo clínico.");
+            return;
+        }
+        sendError(exchange, 405, "Método o ruta de enfermedades no permitido.");
+    }
+
+    private void handleClinicalSessions(HttpExchange exchange, String method, String[] segments, Session session) throws IOException {
+        if (!requireVerifiedProfessional(exchange, session)) return;
+        String operation = "GET".equals(method) ? "READ" : "POST".equals(method) ? "CREATE" : "PUT".equals(method) ? "UPDATE" : null;
+        if (operation == null) { sendError(exchange, 405, "Método no permitido."); return; }
+        if (!authorization.isAllowed(session.role, "SESIONES", operation, permissionRepository)) {
+            sendError(exchange, 403, "La configuración de permisos no autoriza esta operación sobre sesiones.");
+            return;
+        }
+
+        if (segments.length == 1 && "GET".equals(method)) {
+            String sql = "SELECT s.id, s.paciente_id, p.nombre_completo, s.profesional_id, pr.nombre, s.cita_id, s.plan_ejercicio_id, "
+                + "s.fecha_programada, s.fecha_realizacion, s.estado, s.observaciones, "
+                + "m.dolor_escala, m.esfuerzo_rpe, m.movilidad_puntaje, m.duracion_real_minutos, m.cumplimiento_porcentaje, m.notas "
+                + "FROM sesiones_clinicas s "
+                + "JOIN pacientes p ON p.id = s.paciente_id "
+                + "JOIN profesionales pr ON pr.id = s.profesional_id "
+                + "LEFT JOIN metricas_sesion m ON m.sesion_id = s.id ";
+            if (session.role == Rol.PROFESIONAL) {
+                sql += "JOIN usuarios u ON u.correo_normalizado = lower(trim(?)) AND u.id = pr.usuario_id "
+                    + "WHERE pr.activo AND u.activo AND EXISTS (SELECT 1 FROM asignaciones_profesional_paciente a WHERE a.paciente_id = s.paciente_id AND a.profesional_id = pr.id AND a.estado = 'ACTIVA' AND a.fecha_fin IS NULL) ";
+            }
+            sql += "ORDER BY s.fecha_programada DESC";
+            try (Connection c = jdbcConnections.open()) {
+                applyRlsContext(c, session);
+                try (PreparedStatement q = c.prepareStatement(sql)) {
+                    if (session.role == Rol.PROFESIONAL) q.setString(1, session.email);
+                    try (ResultSet r = q.executeQuery()) {
+                        StringBuilder out = new StringBuilder("[");
+                        boolean first = true;
+                        while (r.next()) {
+                            if (!first) out.append(',');
+                            first = false;
+                            out.append("{\"id\":").append(json(r.getString(1)))
+                                .append(",\"patientId\":").append(json(r.getString(2)))
+                                .append(",\"patientName\":").append(json(r.getString(3)))
+                                .append(",\"professionalId\":").append(json(r.getString(4)))
+                                .append(",\"professionalName\":").append(json(r.getString(5)))
+                                .append(",\"appointmentId\":").append(jsonOrNull(r.getString(6)))
+                                .append(",\"planId\":").append(jsonOrNull(r.getString(7)))
+                                .append(",\"scheduledDate\":").append(json(r.getString(8)))
+                                .append(",\"completedDate\":").append(jsonOrNull(r.getString(9)))
+                                .append(",\"status\":").append(json(r.getString(10)))
+                                .append(",\"observations\":").append(jsonOrEmpty(r.getString(11)))
+                                .append(",\"metrics\":").append(r.getObject(12) == null ? "null" : (
+                                    "{\"painScale\":" + r.getInt(12)
+                                    + ",\"effortRpe\":" + r.getInt(13)
+                                    + ",\"mobilityScore\":" + r.getInt(14)
+                                    + ",\"actualDurationMinutes\":" + r.getInt(15)
+                                    + ",\"compliancePercent\":" + r.getInt(16)
+                                    + ",\"notes\":" + jsonOrEmpty(r.getString(17)) + "}"
+                                ))
+                                .append('}');
+                        }
+                        sendJson(exchange, 200, out.append(']').toString());
+                    }
+                }
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudieron consultar las sesiones clínicas.", e);
+            }
+            return;
+        }
+
+        if (segments.length == 1 && "POST".equals(method)) {
+            Map<String, String> form = readForm(exchange);
+            UUID patientId = UUID.fromString(required(form, "patientId"));
+            if (!activePatient(patientId)) { sendError(exchange, 409, "No se pueden programar sesiones para un paciente inactivo."); return; }
+            String profIdRaw = session.role == Rol.PROFESIONAL ? professionalIdFor(session.email) : required(form, "professionalId");
+            UUID profId = UUID.fromString(profIdRaw);
+            if (session.role == Rol.PROFESIONAL && !currentlyAssigned(session.email, patientId)) {
+                sendError(exchange, 403, "El paciente no está asignado actualmente a tu cuenta.");
+                return;
+            }
+            if (session.role == Rol.ADMINISTRADOR && !isActiveAssignment(patientId, profId)) {
+                sendError(exchange, 400, "La sesión requiere un paciente activo asignado al profesional activo.");
+                return;
+            }
+            String validatedDate = validateAppointmentDateTime(required(form, "scheduledDate"));
+            String obs = boundedText(form, "observations", 500, false);
+            String rawCitaId = form.getOrDefault("appointmentId", "").trim();
+            String rawPlanId = form.getOrDefault("planId", "").trim();
+            UUID newId = UUID.randomUUID();
+            String sql = "INSERT INTO sesiones_clinicas(id, paciente_id, profesional_id, cita_id, plan_ejercicio_id, fecha_programada, estado, observaciones, registrado_por) "
+                + "VALUES (?, ?, ?, ?, ?, ?::timestamptz, 'PROGRAMADA', ?, ?)";
+            try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(sql)) {
+                q.setObject(1, newId);
+                q.setObject(2, patientId);
+                q.setObject(3, profId);
+                if (rawCitaId.isEmpty()) q.setNull(4, java.sql.Types.OTHER); else q.setObject(4, UUID.fromString(rawCitaId));
+                if (rawPlanId.isEmpty()) q.setNull(5, java.sql.Types.OTHER); else q.setObject(5, UUID.fromString(rawPlanId));
+                q.setString(6, validatedDate);
+                q.setString(7, obs);
+                q.setObject(8, accountId(session.email));
+                q.executeUpdate();
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo programar la sesión clínica.", e);
+            }
+            recordAuditEvent(session, "CREATE", "SESION", newId.toString(), "Sesión clínica programada");
+            sendMessage(exchange, 201, "Sesión programada correctamente.");
+            return;
+        }
+
+        if (segments.length == 3 && "realizacion".equals(segments[2]) && "PUT".equals(method)) {
+            UUID sessionId = UUID.fromString(decode(segments[1]));
+            Map<String, String> form = readForm(exchange);
+            int pain = requiredBoundedInt(form, "painScale", 0, 10, "La escala de dolor");
+            int rpe = requiredBoundedInt(form, "effortRpe", 1, 10, "El esfuerzo percibido (RPE)");
+            int mobility = requiredBoundedInt(form, "mobilityScore", 1, 5, "El puntaje de movilidad");
+            int duration = requiredBoundedInt(form, "actualDurationMinutes", 1, 240, "La duración real en minutos");
+            int compliance = requiredBoundedInt(form, "compliancePercent", 0, 100, "El porcentaje de cumplimiento");
+            String notes = boundedTextMinMax(form, "notes", 3, 1000, "Las observaciones de la sesión");
+
+            String checkSql = "SELECT s.estado, p.activo FROM sesiones_clinicas s JOIN pacientes p ON p.id = s.paciente_id "
+                + "WHERE s.id = ? AND (? = 'ADMINISTRADOR' OR EXISTS(SELECT 1 FROM asignaciones_profesional_paciente a JOIN profesionales pr ON pr.id=a.profesional_id JOIN usuarios u ON u.id=pr.usuario_id WHERE a.paciente_id=s.paciente_id AND a.profesional_id=s.profesional_id AND pr.activo AND u.activo AND lower(trim(u.correo))=lower(trim(?)) AND a.estado='ACTIVA' AND a.fecha_fin IS NULL))";
+            try (Connection c = jdbcConnections.open()) {
+                c.setAutoCommit(false);
+                try {
+                    String status;
+                    boolean patientActive;
+                    try (PreparedStatement check = c.prepareStatement(checkSql)) {
+                        check.setObject(1, sessionId);
+                        check.setString(2, session.role.name());
+                        check.setString(3, session.email);
+                        try (ResultSet rs = check.executeQuery()) {
+                            if (!rs.next()) {
+                                sendError(exchange, 404, "Sesión no encontrada o fuera de tu asignación activa.");
+                                return;
+                            }
+                            status = rs.getString(1);
+                            patientActive = rs.getBoolean(2);
+                        }
+                    }
+                    if (!patientActive) { sendError(exchange, 409, "No se pueden registrar sesiones de un paciente inactivo."); return; }
+                    if ("CANCELADA".equals(status)) { sendError(exchange, 409, "La sesión fue cancelada."); return; }
+
+                    try (PreparedStatement up = c.prepareStatement(
+                            "UPDATE sesiones_clinicas SET estado = 'REALIZADA', fecha_realizacion = COALESCE(fecha_realizacion, CURRENT_TIMESTAMP), observaciones = ? WHERE id = ?")) {
+                        up.setString(1, notes);
+                        up.setObject(2, sessionId);
+                        up.executeUpdate();
+                    }
+                    try (PreparedStatement ins = c.prepareStatement(
+                            "INSERT INTO metricas_sesion (id, sesion_id, dolor_escala, esfuerzo_rpe, movilidad_puntaje, duracion_real_minutos, cumplimiento_porcentaje, notas) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                            + "ON CONFLICT (sesion_id) DO UPDATE SET dolor_escala = EXCLUDED.dolor_escala, esfuerzo_rpe = EXCLUDED.esfuerzo_rpe, movilidad_puntaje = EXCLUDED.movilidad_puntaje, duracion_real_minutos = EXCLUDED.duracion_real_minutos, cumplimiento_porcentaje = EXCLUDED.cumplimiento_porcentaje, notas = EXCLUDED.notas")) {
+                        ins.setObject(1, UUID.randomUUID());
+                        ins.setObject(2, sessionId);
+                        ins.setInt(3, pain);
+                        ins.setInt(4, rpe);
+                        ins.setInt(5, mobility);
+                        ins.setInt(6, duration);
+                        ins.setInt(7, compliance);
+                        ins.setString(8, notes);
+                        ins.executeUpdate();
+                    }
+                    c.commit();
+                } catch (SQLException | RuntimeException failure) {
+                    try { c.rollback(); } catch (SQLException rb) { failure.addSuppressed(rb); }
+                    throw failure;
+                }
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo registrar la realización de la sesión.", e);
+            }
+            recordAuditEvent(session, "COMPLETE", "SESION", sessionId.toString(), "Sesión realizada y métricas registradas");
+            sendMessage(exchange, 200, "Realización y métricas de la sesión guardadas.");
+            return;
+        }
+        sendError(exchange, 405, "Método o ruta de sesiones no permitido.");
+    }
+
+    private void handleDailyCare(HttpExchange exchange, String method, String[] segments, Session session) throws IOException {
+        if (!requireVerifiedProfessional(exchange, session)) return;
+        String operation = "GET".equals(method) ? "READ" : "POST".equals(method) ? "CREATE" : null;
+        if (operation == null || segments.length != 2) {
+            sendError(exchange, 405, "Método o ruta de cuidado diario no permitido.");
+            return;
+        }
+        if (!authorization.isAllowed(session.role, "CUIDADO_DIARIO", operation, permissionRepository)) {
+            sendError(exchange, 403, "La configuración de permisos no autoriza esta operación de cuidado diario.");
+            return;
+        }
+        String sub = segments[1];
+        if ("GET".equals(method)) {
+            String filterClause = session.role == Rol.PROFESIONAL
+                ? "JOIN asignaciones_profesional_paciente a ON a.paciente_id = t.paciente_id JOIN profesionales pr ON pr.id = a.profesional_id JOIN usuarios u ON u.id = pr.usuario_id "
+                  + "WHERE lower(trim(u.correo)) = lower(trim(?)) AND u.activo AND pr.activo AND a.estado = 'ACTIVA' AND a.fecha_fin IS NULL "
+                : "";
+            try (Connection c = jdbcConnections.open()) {
+                applyRlsContext(c, session);
+                if ("signos".equals(sub)) {
+                    String sql = "SELECT t.id, t.paciente_id, p.nombre_completo, t.presion_sistolica, t.presion_diastolica, t.frecuencia_cardiaca, "
+                        + "t.temperatura_c, t.saturacion_o2, t.frecuencia_respiratoria, t.observaciones, t.registrado_en "
+                        + "FROM signos_vitales t JOIN pacientes p ON p.id = t.paciente_id " + filterClause + "ORDER BY t.registrado_en DESC LIMIT 200";
+                    try (PreparedStatement q = c.prepareStatement(sql)) {
+                        if (session.role == Rol.PROFESIONAL) q.setString(1, session.email);
+                        try (ResultSet r = q.executeQuery()) {
+                            StringBuilder out = new StringBuilder("[");
+                            boolean first = true;
+                            while (r.next()) {
+                                if (!first) out.append(',');
+                                first = false;
+                                out.append("{\"id\":").append(json(r.getString(1)))
+                                    .append(",\"patientId\":").append(json(r.getString(2)))
+                                    .append(",\"patientName\":").append(json(r.getString(3)))
+                                    .append(",\"systolic\":").append(r.getInt(4))
+                                    .append(",\"diastolic\":").append(r.getInt(5))
+                                    .append(",\"heartRate\":").append(r.getInt(6))
+                                    .append(",\"temperature\":").append(r.getDouble(7))
+                                    .append(",\"spo2\":").append(r.getInt(8))
+                                    .append(",\"respiratoryRate\":").append(r.getInt(9))
+                                    .append(",\"observations\":").append(jsonOrEmpty(r.getString(10)))
+                                    .append(",\"recordedAt\":").append(json(r.getString(11))).append('}');
+                            }
+                            sendJson(exchange, 200, out.append(']').toString());
+                        }
+                    }
+                    return;
+                }
+                if ("medicamentos".equals(sub)) {
+                    String sql = "SELECT t.id, t.paciente_id, p.nombre_completo, t.medicamento, t.dosis, t.via, t.hora_administracion, t.estado, t.notas, t.registrado_en "
+                        + "FROM seguimientos_medicamentos t JOIN pacientes p ON p.id = t.paciente_id " + filterClause + "ORDER BY t.registrado_en DESC LIMIT 200";
+                    try (PreparedStatement q = c.prepareStatement(sql)) {
+                        if (session.role == Rol.PROFESIONAL) q.setString(1, session.email);
+                        try (ResultSet r = q.executeQuery()) {
+                            StringBuilder out = new StringBuilder("[");
+                            boolean first = true;
+                            while (r.next()) {
+                                if (!first) out.append(',');
+                                first = false;
+                                out.append("{\"id\":").append(json(r.getString(1)))
+                                    .append(",\"patientId\":").append(json(r.getString(2)))
+                                    .append(",\"patientName\":").append(json(r.getString(3)))
+                                    .append(",\"medication\":").append(json(r.getString(4)))
+                                    .append(",\"dose\":").append(jsonOrEmpty(r.getString(5)))
+                                    .append(",\"route\":").append(jsonOrEmpty(r.getString(6)))
+                                    .append(",\"time\":").append(jsonOrEmpty(r.getString(7)))
+                                    .append(",\"status\":").append(json(r.getString(8)))
+                                    .append(",\"notes\":").append(jsonOrEmpty(r.getString(9)))
+                                    .append(",\"recordedAt\":").append(json(r.getString(10))).append('}');
+                            }
+                            sendJson(exchange, 200, out.append(']').toString());
+                        }
+                    }
+                    return;
+                }
+                if ("bitacora".equals(sub)) {
+                    String sql = "SELECT t.id, t.paciente_id, p.nombre_completo, t.turno, t.alimentacion, t.higiene, t.movilidad_observada, t.novedades, t.registrado_en "
+                        + "FROM bitacora_cuidados t JOIN pacientes p ON p.id = t.paciente_id " + filterClause + "ORDER BY t.registrado_en DESC LIMIT 200";
+                    try (PreparedStatement q = c.prepareStatement(sql)) {
+                        if (session.role == Rol.PROFESIONAL) q.setString(1, session.email);
+                        try (ResultSet r = q.executeQuery()) {
+                            StringBuilder out = new StringBuilder("[");
+                            boolean first = true;
+                            while (r.next()) {
+                                if (!first) out.append(',');
+                                first = false;
+                                out.append("{\"id\":").append(json(r.getString(1)))
+                                    .append(",\"patientId\":").append(json(r.getString(2)))
+                                    .append(",\"patientName\":").append(json(r.getString(3)))
+                                    .append(",\"shift\":").append(json(r.getString(4)))
+                                    .append(",\"feeding\":").append(jsonOrEmpty(r.getString(5)))
+                                    .append(",\"hygiene\":").append(jsonOrEmpty(r.getString(6)))
+                                    .append(",\"mobility\":").append(jsonOrEmpty(r.getString(7)))
+                                    .append(",\"notes\":").append(json(r.getString(8)))
+                                    .append(",\"recordedAt\":").append(json(r.getString(9))).append('}');
+                            }
+                            sendJson(exchange, 200, out.append(']').toString());
+                        }
+                    }
+                    return;
+                }
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo consultar el registro de cuidado diario.", e);
+            }
+            sendError(exchange, 404, "Recurso de cuidado diario no encontrado.");
+            return;
+        }
+
+        // POST
+        Map<String, String> form = readForm(exchange);
+        UUID patientId = UUID.fromString(required(form, "patientId"));
+        if (!activePatient(patientId)) { sendError(exchange, 409, "No se pueden registrar cuidados para un paciente inactivo."); return; }
+        if (session.role == Rol.PROFESIONAL && !currentlyAssigned(session.email, patientId)) {
+            sendError(exchange, 403, "El paciente no está asignado actualmente a tu cuenta.");
+            return;
+        }
+        UUID actor = accountId(session.email);
+        try (Connection c = jdbcConnections.open()) {
+            if ("signos".equals(sub)) {
+                int sys = requiredBoundedInt(form, "systolic", 60, 260, "La presión sistólica");
+                int dia = requiredBoundedInt(form, "diastolic", 40, 160, "La presión diastólica");
+                if (dia >= sys) throw new IllegalArgumentException("La presión diastólica debe ser menor que la sistólica.");
+                int hr = requiredBoundedInt(form, "heartRate", 30, 220, "La frecuencia cardíaca");
+                double temp = requiredBoundedDecimal(form, "temperature", 34.0, 42.5, "La temperatura corporal");
+                int spo2 = requiredBoundedInt(form, "spo2", 50, 100, "La saturación de oxígeno (SpO2)");
+                int resp = requiredBoundedInt(form, "respiratoryRate", 8, 45, "La frecuencia respiratoria");
+                String obs = boundedText(form, "observations", 500, false);
+                try (PreparedStatement q = c.prepareStatement(
+                        "INSERT INTO signos_vitales(id, paciente_id, presion_sistolica, presion_diastolica, frecuencia_cardiaca, temperatura_c, saturacion_o2, frecuencia_respiratoria, observaciones, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    q.setObject(1, UUID.randomUUID());
+                    q.setObject(2, patientId);
+                    q.setInt(3, sys); q.setInt(4, dia); q.setInt(5, hr);
+                    q.setDouble(6, temp); q.setInt(7, spo2); q.setInt(8, resp);
+                    q.setString(9, obs); q.setObject(10, actor);
+                    q.executeUpdate();
+                }
+                recordAuditEvent(session, "CREATE", "SIGNOS_VITALES", patientId.toString(), "Registro de signos vitales");
+                sendMessage(exchange, 201, "Signos vitales registrados.");
+                return;
+            }
+            if ("medicamentos".equals(sub)) {
+                String med = boundedTextMinMax(form, "medication", 2, 120, "El nombre del medicamento");
+                String dose = boundedTextMinMax(form, "dose", 1, 80, "La dosis");
+                String route = boundedTextMinMax(form, "route", 2, 60, "La vía de administración");
+                String time = boundedTextMinMax(form, "time", 4, 20, "La hora de administración");
+                String status = required(form, "status").toUpperCase(Locale.ROOT);
+                if (!Set.of("ADMINISTRADO", "OMITIDO", "RECHAZADO").contains(status)) {
+                    throw new IllegalArgumentException("El estado del medicamento debe ser ADMINISTRADO, OMITIDO o RECHAZADO.");
+                }
+                String notes = boundedTextMinMax(form, "notes", 2, 500, "Las observaciones del medicamento");
+                try (PreparedStatement q = c.prepareStatement(
+                        "INSERT INTO seguimientos_medicamentos(id, paciente_id, medicamento, dosis, via, hora_administracion, estado, notas, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    q.setObject(1, UUID.randomUUID()); q.setObject(2, patientId);
+                    q.setString(3, med); q.setString(4, dose); q.setString(5, route);
+                    q.setString(6, time); q.setString(7, status); q.setString(8, notes); q.setObject(9, actor);
+                    q.executeUpdate();
+                }
+                recordAuditEvent(session, "CREATE", "MEDICAMENTO", patientId.toString(), "Administración registrada: " + med);
+                sendMessage(exchange, 201, "Administración de medicamento registrada.");
+                return;
+            }
+            if ("bitacora".equals(sub)) {
+                String shift = required(form, "shift").toUpperCase(Locale.ROOT);
+                if (!Set.of("MAÑANA", "TARDE", "NOCHE").contains(shift)) {
+                    throw new IllegalArgumentException("El turno debe ser MAÑANA, TARDE o NOCHE.");
+                }
+                String feeding = boundedText(form, "feeding", 300, false);
+                String hygiene = boundedText(form, "hygiene", 300, false);
+                String mobility = boundedText(form, "mobility", 300, false);
+                String notes = boundedTextMinMax(form, "notes", 5, 2000, "Las novedades de la bitácora");
+                try (PreparedStatement q = c.prepareStatement(
+                        "INSERT INTO bitacora_cuidados(id, paciente_id, turno, alimentacion, higiene, movilidad_observada, novedades, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    q.setObject(1, UUID.randomUUID()); q.setObject(2, patientId);
+                    q.setString(3, shift); q.setString(4, feeding); q.setString(5, hygiene);
+                    q.setString(6, mobility); q.setString(7, notes); q.setObject(8, actor);
+                    q.executeUpdate();
+                }
+                recordAuditEvent(session, "CREATE", "BITACORA", patientId.toString(), "Registro de turno " + shift);
+                sendMessage(exchange, 201, "Bitácora de turno registrada.");
+                return;
+            }
+        } catch (SQLException e) {
+            throw new PersistenceException("No se pudo guardar el registro de cuidado diario.", e);
+        }
+        sendError(exchange, 404, "Recurso de cuidado diario no encontrado.");
+    }
+
+    private void handleAuditRoutes(HttpExchange exchange, String method, String[] segments, Session session) throws IOException {
+        if (!"GET".equals(method)) { sendError(exchange, 405, "Método no permitido."); return; }
+        if (session.role != Rol.ADMINISTRADOR || !authorization.isAllowed(session.role, "AUDITORIA", "READ", permissionRepository)) {
+            sendError(exchange, 403, "Solo el administrador puede consultar la auditoría del sistema.");
+            return;
+        }
+        if (segments.length == 1) {
+            String sql = "SELECT id, actor_correo, actor_rol, accion, entidad, entidad_id, resumen, ocurrido_en FROM auditoria_eventos ORDER BY ocurrido_en DESC LIMIT 100";
+            try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(sql); ResultSet r = q.executeQuery()) {
+                StringBuilder out = new StringBuilder("[");
+                boolean first = true;
+                while (r.next()) {
+                    if (!first) out.append(',');
+                    first = false;
+                    out.append("{\"id\":").append(json(r.getString(1)))
+                        .append(",\"actorEmail\":").append(json(r.getString(2)))
+                        .append(",\"actorRole\":").append(json(r.getString(3)))
+                        .append(",\"action\":").append(json(r.getString(4)))
+                        .append(",\"entity\":").append(json(r.getString(5)))
+                        .append(",\"entityId\":").append(jsonOrEmpty(r.getString(6)))
+                        .append(",\"summary\":").append(jsonOrEmpty(r.getString(7)))
+                        .append(",\"occurredAt\":").append(json(r.getString(8))).append('}');
+                }
+                sendJson(exchange, 200, out.append(']').toString());
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo consultar la bitácora de auditoría.", e);
+            }
+            return;
+        }
+        if (segments.length == 2 && "rls".equals(segments[1])) {
+            String sql = "SELECT t.tablename, t.rowsecurity, "
+                + "(SELECT count(*) FROM pg_policies p WHERE p.schemaname = t.schemaname AND p.tablename = t.tablename) AS policy_count "
+                + "FROM pg_tables t WHERE t.schemaname = 'public' AND t.tablename IN "
+                + "('pacientes','antecedentes','citas','planes_ejercicios','sesiones_clinicas','signos_vitales','seguimientos_medicamentos','bitacora_cuidados') "
+                + "ORDER BY t.tablename";
+            try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(sql); ResultSet r = q.executeQuery()) {
+                StringBuilder out = new StringBuilder("[");
+                boolean first = true;
+                while (r.next()) {
+                    if (!first) out.append(',');
+                    first = false;
+                    out.append("{\"tableName\":").append(json(r.getString(1)))
+                        .append(",\"rlsEnabled\":").append(r.getBoolean(2))
+                        .append(",\"policyCount\":").append(r.getInt(3)).append('}');
+                }
+                sendJson(exchange, 200, out.append(']').toString());
+            } catch (SQLException e) {
+                throw new PersistenceException("No se pudo auditar el estado RLS de PostgreSQL.", e);
+            }
+            return;
+        }
+        sendError(exchange, 404, "Ruta de auditoría no encontrada.");
     }
 
     private String serializePermissions(List<Permiso> permissions) {
@@ -2189,7 +2785,9 @@ public final class SeniorManageApiServer {
     }
 
     private String roleForClient(Rol role) {
-        return role == Rol.ADMINISTRADOR ? "admin" : "professional";
+        if (role == Rol.ADMINISTRADOR) return "admin";
+        if (role == Rol.CUIDADOR) return "caregiver";
+        return "professional";
     }
 
     private Map<String, String> readForm(HttpExchange exchange) throws IOException {
@@ -2250,6 +2848,9 @@ public final class SeniorManageApiServer {
         }
         if ("professional".equalsIgnoreCase(role) || "PROFESIONAL".equalsIgnoreCase(role)) {
             return Rol.PROFESIONAL;
+        }
+        if ("caregiver".equalsIgnoreCase(role) || "cuidador".equalsIgnoreCase(role) || "CUIDADOR".equalsIgnoreCase(role)) {
+            return Rol.CUIDADOR;
         }
         throw new IllegalArgumentException("El rol indicado no es válido.");
     }
