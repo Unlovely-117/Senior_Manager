@@ -379,7 +379,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
     };
 
     return (
-        <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
+        <section className="mx-auto w-full max-w-7xl space-y-6 overflow-x-hidden p-5 sm:p-8">
             <header className="rounded-3xl bg-gradient-to-r from-[#083447] via-[#0b6670] to-[#087f79] p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-100">Actividad física segura</p>
                 <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Ejercicios y rutinas</h1>
@@ -487,7 +487,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                     )}
 
                     <div className="grid gap-4 sm:grid-cols-3">
-                        <label className="text-sm font-semibold text-slate-700">Paciente *
+                        <label className="min-w-0 text-sm font-semibold text-slate-700">Paciente *
                             <select
                                 required
                                 value={patientId}
@@ -502,7 +502,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                                 {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.fullName}</option>)}
                             </select>
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Filtrar por categoría (opcional)
+                        <label className="min-w-0 text-sm font-semibold text-slate-700">Filtrar por categoría (opcional)
                             <select
                                 value={planCategoryFilter}
                                 disabled={!patientId || Boolean(editingPlanId)}
@@ -516,7 +516,7 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                                 {availableCategories.map((category) => <option key={category} value={category}>{category}</option>)}
                             </select>
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Ejercicio del catálogo *
+                        <label className="min-w-0 text-sm font-semibold text-slate-700">Ejercicio del catálogo *
                             <select
                                 required
                                 value={exerciseId}

@@ -308,58 +308,57 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                             })}
                         </div>
                         <div className="hidden overflow-x-auto md:block">
-                        <table className="min-w-full divide-y divide-gray-100 text-left text-sm">
-                            <thead className="bg-gray-50/80 text-[11px] uppercase tracking-wider text-gray-500">
-                                <tr>
-                                    <th className="px-5 py-3.5 font-semibold">Usuario</th>
-                                    <th className="px-5 py-3.5 font-semibold">Rol</th>
-                                    <th className="px-5 py-3.5 font-semibold">Estado</th>
-                                    <th className="px-5 py-3.5 font-semibold">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filteredUsers.map((user) => {
-                                    const isCurrentUser = user.email.toLocaleLowerCase() === currentUserEmail.toLocaleLowerCase();
-                                    return (
-                                        <tr key={user.email} className="transition hover:bg-teal-50/30">
-                                            <td className="px-5 py-4">
-                                                <p className="font-semibold text-gray-900">{user.name}{isCurrentUser && <span className="ml-2 text-xs font-medium text-[#0d7377]">Tú</span>}</p>
-                                                <p className="mt-1 text-xs text-gray-500">{user.email}</p>
-                                            </td>
-                                            <td className="px-5 py-4 text-gray-700">{user.role === 'admin' ? 'Administrador' : user.role === 'caregiver' ? 'Cuidador' : 'Profesional'}</td>
-                                            <td className="px-5 py-4">
-                                                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${user.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
-                                                    {user.active ? 'Activo' : 'Inactivo'}
-                                                </span>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                                                <button type="button" disabled={isCurrentUser} onClick={() => openEditForm(user)} className="font-semibold text-[#0d7377] hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Editar</button>
-                                                <button
-                                                    type="button"
-                                                    disabled={isCurrentUser || statusUpdatingEmail !== null}
-                                                    onClick={() => void toggleStatus(user)}
-                                                    title={isCurrentUser ? 'No puedes cambiar el estado de tu propia cuenta.' : undefined}
-                                                    aria-label={`${user.active ? 'Desactivar acceso de' : 'Activar acceso de'} ${user.name}`}
-                                                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${user.active ? 'text-amber-800 hover:bg-amber-50' : 'text-emerald-800 hover:bg-emerald-50'}`}
-                                                >
-                                                    {statusUpdatingEmail === user.email ? 'Actualizando...' : user.active ? 'Desactivar acceso' : 'Activar acceso'}
-                                                </button>
-                                                <button type="button" disabled={isCurrentUser} onClick={() => void removeUser(user)} className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Eliminar</button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                                {filteredUsers.length === 0 && (
-                                    <tr><td colSpan={4} className="px-5 py-12 text-center text-gray-500">{requestError ? 'No se pudo cargar la lista de usuarios.' : 'No se encontraron usuarios con esos filtros.'}</td></tr>
-                                )}
-                            </tbody>
-                        </table>
+                            <table className="min-w-full divide-y divide-gray-100 text-left text-sm">
+                                <thead className="bg-gray-50/80 text-[11px] uppercase tracking-wider text-gray-500">
+                                    <tr>
+                                        <th className="px-5 py-3.5 font-semibold">Usuario</th>
+                                        <th className="px-5 py-3.5 font-semibold">Rol</th>
+                                        <th className="px-5 py-3.5 font-semibold">Estado</th>
+                                        <th className="px-5 py-3.5 font-semibold">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {filteredUsers.map((user) => {
+                                        const isCurrentUser = user.email.toLocaleLowerCase() === currentUserEmail.toLocaleLowerCase();
+                                        return (
+                                            <tr key={user.email} className="transition hover:bg-teal-50/30">
+                                                <td className="px-5 py-4">
+                                                    <p className="font-semibold text-gray-900">{user.name}{isCurrentUser && <span className="ml-2 text-xs font-medium text-[#0d7377]">Tú</span>}</p>
+                                                    <p className="mt-1 text-xs text-gray-500">{user.email}</p>
+                                                </td>
+                                                <td className="px-5 py-4 text-gray-700">{user.role === 'admin' ? 'Administrador' : user.role === 'caregiver' ? 'Cuidador' : 'Profesional'}</td>
+                                                <td className="px-5 py-4">
+                                                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${user.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                                                        {user.active ? 'Activo' : 'Inactivo'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-5 py-4">
+                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                                        <button type="button" disabled={isCurrentUser} onClick={() => openEditForm(user)} className="font-semibold text-[#0d7377] hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Editar</button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={isCurrentUser || statusUpdatingEmail !== null}
+                                                            onClick={() => void toggleStatus(user)}
+                                                            title={isCurrentUser ? 'No puedes cambiar el estado de tu propia cuenta.' : undefined}
+                                                            aria-label={`${user.active ? 'Desactivar acceso de' : 'Activar acceso de'} ${user.name}`}
+                                                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${user.active ? 'text-amber-800 hover:bg-amber-50' : 'text-emerald-800 hover:bg-emerald-50'}`}
+                                                        >
+                                                            {statusUpdatingEmail === user.email ? 'Actualizando...' : user.active ? 'Desactivar acceso' : 'Activar acceso'}
+                                                        </button>
+                                                        <button type="button" disabled={isCurrentUser} onClick={() => void removeUser(user)} className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline">Eliminar</button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {filteredUsers.length === 0 && (
+                                        <tr><td colSpan={4} className="px-5 py-12 text-center text-gray-500">{requestError ? 'No se pudo cargar la lista de usuarios.' : 'No se encontraron usuarios con esos filtros.'}</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
                         </div>
                     </>
                 )}
-                <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-400">Los cambios se guardan en el backend. Para proteger el acceso, no puedes modificar ni eliminar tu propia cuenta desde aquí.</p>
             </div>
         </section>
     );
