@@ -145,7 +145,6 @@ export const AdminDashboardPage: FC<AdminDashboardPageProps> = ({ onNavigate }) 
                             <span className="text-slate-400" aria-hidden="true">→</span>
                         </button>
                     </div>
-                    <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2.5 text-xs leading-5 text-teal-800">Los datos se consultan y guardan en PostgreSQL; el acceso se controla desde la API.</p>
                 </section>
             </div>
         </section>
