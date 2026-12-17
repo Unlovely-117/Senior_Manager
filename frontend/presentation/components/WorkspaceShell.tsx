@@ -34,7 +34,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         .toLocaleUpperCase();
 
     return (
-        <div className="min-h-screen overflow-x-hidden bg-[#f2f7f7] text-slate-900 md:h-screen md:overflow-hidden">
+        <div className="min-h-screen overflow-x-hidden bg-[#f2f7f7] text-slate-900 md:fixed md:inset-0 md:h-dvh md:overflow-hidden">
             <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 md:h-full md:min-h-0 md:flex-row md:gap-5 md:p-5 lg:gap-6 lg:p-6">
                 <aside className="sticky top-0 z-30 shrink-0 overflow-hidden bg-gradient-to-br from-[#071b2c] via-[#0b3545] to-[#0d7377] text-white shadow-xl shadow-teal-950/10 md:static md:flex md:h-full md:w-60 md:flex-col md:rounded-[28px] lg:w-64">
                     <div className="flex items-center justify-between px-5 py-3.5 md:px-5 md:pb-1 md:pt-4">
@@ -124,7 +124,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                             Sesión activa
                         </span>
                     </header>
-                    <div className="min-h-0 flex-1 md:overflow-y-auto md:pr-1">
+                    <div className="min-h-0 flex-1 md:overflow-y-auto md:overflow-x-hidden md:pr-1">
                         {children}
                         <footer className="px-5 pb-5 pt-2 text-center text-[11px] text-slate-400 md:px-2">
                             © 2026 Senior-Manage · Cuidado que conecta
