@@ -11,6 +11,7 @@ import {
 import { ApiRequestError } from '../../infrastructure/managementApi';
 import { isValidPersonName, type AccountRole, type UserAccount } from '../../domain/models/management';
 import { sanitizeLettersOnly } from '../../domain/models/validation';
+import { Modal } from '../components/Modal';
 
 type UserForm = {
     name: string;
@@ -213,18 +214,16 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                 </div>
             )}
 
-            {isFormOpen && (
-                <form noValidate onSubmit={saveUser} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-bold uppercase tracking-wider text-[#0d7377]">Cuentas de acceso</p>
-                            <h2 className="mt-1 text-lg font-bold text-[#102a36]">{editingEmail === null ? 'Crear usuario' : 'Editar usuario'}</h2>
-                            <p className="mt-1 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
-                        </div>
-                        <button type="button" onClick={() => setIsFormOpen(false)} className="rounded-lg px-3 py-2 text-sm text-gray-500 hover:bg-gray-100">Cancelar</button>
-                    </div>
-                    {formError && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Modal
+                open={isFormOpen}
+                title={editingEmail === null ? 'Crear usuario' : 'Editar usuario'}
+                subtitle="Los campos marcados con * son obligatorios."
+                size="md"
+                onClose={() => setIsFormOpen(false)}
+            >
+                <form noValidate onSubmit={saveUser} className="space-y-4">
+                    {formError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
+                    <div className="grid gap-4 sm:grid-cols-2">
                         <label className="space-y-1.5 text-xs font-semibold text-gray-600">Nombre completo *
                             <input required maxLength={100} className={inputClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: sanitizeLettersOnly(event.target.value, 100) })} />
                         </label>
@@ -248,12 +247,15 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                             </select>
                         </label>
                     </div>
-                    <p className="mt-3 text-xs text-gray-500">La contraseña inicial se guarda con hash en el backend y no se vuelve a mostrar.</p>
-                    <button type="submit" disabled={isSaving} className="mt-5 rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60">
-                        {isSaving ? 'Guardando…' : editingEmail === null ? 'Crear cuenta' : 'Guardar cambios'}
-                    </button>
+                    <p className="text-xs text-gray-500">La contraseña inicial se guarda con hash en el backend y no se vuelve a mostrar.</p>
+                    <div className="flex flex-wrap justify-end gap-2 pt-2">
+                        <button type="button" onClick={() => setIsFormOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="submit" disabled={isSaving} className="rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60">
+                            {isSaving ? 'Guardando…' : editingEmail === null ? 'Crear cuenta' : 'Guardar cambios'}
+                        </button>
+                    </div>
                 </form>
-            )}
+            </Modal>
 
             <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                 <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row">
