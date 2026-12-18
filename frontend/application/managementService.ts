@@ -58,8 +58,6 @@ export {
     completeClinicalSession,
     listVitalSigns,
     createVitalSign,
-    listMedications,
-    createMedication,
     listCareLogs,
     createCareLog,
     listAuditEvents,

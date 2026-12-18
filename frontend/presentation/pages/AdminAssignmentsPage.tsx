@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
 import {
     assignPatientProfessional,
     endPatientAssignment,
@@ -8,6 +8,7 @@ import {
     ApiRequestError,
 } from '../../application/managementService';
 import type { PatientAssignment, PatientAssignmentSummary, Professional } from '../../domain/models/management';
+import { SearchableSelect } from '../components/SearchableSelect';
 
 type AssignmentRow = PatientAssignmentSummary & { history: PatientAssignment[] | null };
 const PAGE_SIZE = 25;
@@ -34,6 +35,7 @@ export const AdminAssignmentsPage: FC = () => {
     const [total, setTotal] = useState(0);
     const [patientStatus, setPatientStatus] = useState<'ACTIVO' | 'INACTIVO' | 'TODOS'>('ACTIVO');
     const [assignmentStatus, setAssignmentStatus] = useState<'ACTIVA' | 'FINALIZADA' | 'SIN_ASIGNACION' | 'TODAS'>('TODAS');
+    const [search, setSearch] = useState('');
 
     const load = useCallback(async (preserveNotice = false) => {
         setLoading(true);
@@ -176,7 +178,17 @@ export const AdminAssignmentsPage: FC = () => {
                 <p className="mt-1 text-sm text-gray-500">Cada operación se vuelve a validar en el backend. El historial anterior se conserva.</p>
             </header>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+                <label className="min-w-[240px] flex-1 text-sm">
+                    <span className="sr-only">Buscar paciente o profesional asignado</span>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Buscar por paciente, documento o profesional…"
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 outline-none focus:border-teal-500"
+                    />
+                </label>
                 <label className="text-sm">Estado del paciente <select className="ml-2 rounded border p-2" value={patientStatus} onChange={(event) => { setPage(0); setPatientStatus(event.target.value as typeof patientStatus); }}><option value="ACTIVO">Activo</option><option value="INACTIVO">Inactivo</option><option value="TODOS">Todos</option></select></label>
                 <label className="text-sm">Estado de asignación <select className="ml-2 rounded border p-2" value={assignmentStatus} onChange={(event) => { setPage(0); setAssignmentStatus(event.target.value as typeof assignmentStatus); }}><option value="TODAS">Todas</option><option value="ACTIVA">Activa</option><option value="FINALIZADA">Finalizada</option><option value="SIN_ASIGNACION">Sin asignación</option></select></label>
             </div>
@@ -204,7 +216,18 @@ export const AdminAssignmentsPage: FC = () => {
             </details>
 
             <div className="space-y-4">
-                {rows.map((row) => {
+                {rows
+                    .filter((row) => {
+                        const term = search.trim().toLowerCase();
+                        if (!term) return true;
+                        const activeProf = row.currentAssignment?.professionalEmail ?? '';
+                        const activeName = directoryByEmail.get(activeProf.toLowerCase())?.name ?? '';
+                        return row.patient.fullName.toLowerCase().includes(term)
+                            || row.patient.document.toLowerCase().includes(term)
+                            || activeProf.toLowerCase().includes(term)
+                            || activeName.toLowerCase().includes(term);
+                    })
+                    .map((row) => {
                     const active = row.currentAssignment;
                     const selectedEmail = selection[row.patient.id] ?? '';
                     const isCurrent = active?.professionalEmail.toLowerCase() === selectedEmail.toLowerCase();
@@ -217,12 +240,20 @@ export const AdminAssignmentsPage: FC = () => {
                                     {active && <p className="mt-2 text-sm text-gray-700">Responsable actual: {directoryByEmail.get(active.professionalEmail.toLowerCase())?.name ?? active.professionalEmail}</p>}
                                 </div>
                                 <div className="flex flex-wrap items-end gap-2">
-                                    <label className="text-xs font-semibold text-gray-600">Cuenta profesional
-                                        <select aria-label={`Profesional para ${row.patient.fullName}`} className="mt-1 block min-w-56 rounded-lg border p-2 text-sm" value={selectedEmail} onChange={(event) => setSelection((prior) => ({ ...prior, [row.patient.id]: event.target.value }))} disabled={savingPatientId !== null || professionals.length === 0}>
-                                            <option value="">Selecciona un profesional</option>
-                                            {professionals.map((professional) => <option key={professional.email} value={professional.email}>{professional.name} · {professional.email}</option>)}
-                                        </select>
-                                    </label>
+                                    <SearchableSelect
+                                        label="Cuenta profesional"
+                                        value={selectedEmail}
+                                        options={professionals.map((professional) => ({
+                                            value: professional.email,
+                                            label: `${professional.name} · ${professional.email}`,
+                                            searchText: `${professional.name} ${professional.email} ${professional.specialty ?? ''}`,
+                                        }))}
+                                        placeholder="Selecciona un profesional"
+                                        searchPlaceholder="Buscar profesional por nombre o correo…"
+                                        disabled={savingPatientId !== null || professionals.length === 0}
+                                        onChange={(val) => setSelection((prior) => ({ ...prior, [row.patient.id]: val }))}
+                                        className="min-w-[220px]"
+                                    />
                                     <button type="button" disabled={!row.patient.active || !selectedEmail || isCurrent || savingPatientId !== null} onClick={() => void applyAssignment(row)} className="rounded-lg bg-[#0d7377] px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
                                         {savingPatientId === row.patient.id ? 'Guardando…' : active ? 'Reasignar' : 'Asignar'}
                                     </button>

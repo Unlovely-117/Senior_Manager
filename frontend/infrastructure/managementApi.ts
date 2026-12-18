@@ -3,9 +3,7 @@ import type { AccountRole, AuthenticatedUser, Patient, PatientAssignment, Patien
 const configuredApiBaseUrl = import.meta.env.VITE_API_URL?.trim();
 const API_BASE_URL = configuredApiBaseUrl
     ? configuredApiBaseUrl.replace(/\/$/, '')
-    : import.meta.env.DEV
-        ? '/api'
-        : null;
+    : '/api';
 const TOKEN_KEY = 'senior-manage-session-token';
 
 function normalizeEmail(email: string): string {
@@ -49,11 +47,16 @@ async function request<T>(
         headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        method: options.method ?? 'GET',
-        headers,
-        body,
-    });
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+            method: options.method ?? 'GET',
+            headers,
+            body,
+        });
+    } catch {
+        throw new ApiRequestError(0, 'No se pudo conectar con el servidor. Verifica tu conexión o intenta nuevamente en unos segundos.');
+    }
 
     let payload: unknown;
     try {
@@ -67,7 +70,12 @@ async function request<T>(
             window.dispatchEvent(new Event('senior-manage:session-expired'));
         }
         const errorPayload = payload !== null && typeof payload === 'object' ? payload as ApiMessage : {};
-        throw new ApiRequestError(response.status, errorPayload.error ?? 'No fue posible completar la solicitud.');
+        const fallbackMessage = response.status === 502 || response.status === 503 || response.status === 504
+            ? 'El servidor no está disponible temporalmente. Intenta nuevamente en unos segundos.'
+            : response.status === 404
+                ? 'El recurso solicitado no fue encontrado.'
+                : 'No fue posible completar la solicitud. Verifica los datos e intenta nuevamente.';
+        throw new ApiRequestError(response.status, errorPayload.error ?? fallbackMessage);
     }
     if (payload === undefined || payload === null || typeof payload !== 'object') {
         throw new ApiRequestError(response.status, 'La API devolvió una respuesta vacía o inválida.', true);
@@ -435,18 +443,6 @@ export interface VitalSignRecord {
     observations: string;
     recordedAt: string;
 }
-export interface MedicationRecord {
-    id: string;
-    patientId: string;
-    patientName: string;
-    medication: string;
-    dose: string;
-    route: string;
-    time: string;
-    status: string;
-    notes: string;
-    recordedAt: string;
-}
 export interface CareShiftLog {
     id: string;
     patientId: string;
@@ -472,20 +468,6 @@ export function createVitalSign(values: {
     observations: string;
 }): Promise<ApiMessage> {
     return request('/cuidado-diario/signos', { method: 'POST', values });
-}
-export function listMedications(): Promise<MedicationRecord[]> {
-    return request('/cuidado-diario/medicamentos');
-}
-export function createMedication(values: {
-    patientId: string;
-    medication: string;
-    dose: string;
-    route: string;
-    time: string;
-    status: string;
-    notes: string;
-}): Promise<ApiMessage> {
-    return request('/cuidado-diario/medicamentos', { method: 'POST', values });
 }
 export function listCareLogs(): Promise<CareShiftLog[]> {
     return request('/cuidado-diario/bitacora');

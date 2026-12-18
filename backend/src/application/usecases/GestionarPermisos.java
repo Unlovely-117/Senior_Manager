@@ -22,13 +22,7 @@ public final class GestionarPermisos {
         "SESIONES/READ", "SESIONES/CREATE", "SESIONES/UPDATE",
         "CUIDADO_DIARIO/READ", "CUIDADO_DIARIO/CREATE"
     );
-    private static final List<String> CONFIGURABLE_CAREGIVER_KEYS = List.of(
-        "PACIENTES/READ",
-        "ENFERMEDADES/READ",
-        "CUIDADO_DIARIO/READ", "CUIDADO_DIARIO/CREATE"
-    );
     private static final Set<String> CONFIGURABLE_PROFESSIONAL_PERMISSIONS = Set.copyOf(CONFIGURABLE_PROFESSIONAL_KEYS);
-    private static final Set<String> CONFIGURABLE_CAREGIVER_PERMISSIONS = Set.copyOf(CONFIGURABLE_CAREGIVER_KEYS);
     private final RepositorioPermisos repositorio;
     private final AuthorizationService authorization = new AuthorizationService();
     public GestionarPermisos(RepositorioPermisos repositorio) { this.repositorio = repositorio; }
@@ -37,7 +31,7 @@ public final class GestionarPermisos {
         if (target == Rol.ADMINISTRADOR) {
             return AuthorizationService.adminPermissions();
         }
-        List<String> keys = target == Rol.CUIDADOR ? CONFIGURABLE_CAREGIVER_KEYS : CONFIGURABLE_PROFESSIONAL_KEYS;
+        List<String> keys = CONFIGURABLE_PROFESSIONAL_KEYS;
         Map<String, Boolean> configured = new HashMap<>();
         for (Permiso item : repositorio.listarPorRol(target)) {
             configured.put(item.getModulo() + "/" + item.getOperacion(), item.isPermitido());
@@ -80,12 +74,11 @@ public final class GestionarPermisos {
                 && !authorization.isAllowed(actor, "PERMISOS", "READ", repositorio)) {
             throw new SecurityException("La configuración no autoriza esta operación de permisos.");
         }
-        if ((target != Rol.PROFESIONAL && target != Rol.CUIDADOR) || permission == null) {
-            throw new SecurityException("Solo se pueden configurar permisos de los roles Profesional o Cuidador.");
+        if (target != Rol.PROFESIONAL || permission == null) {
+            throw new SecurityException("Solo se pueden configurar permisos del rol Profesional.");
         }
         String key = permission.getModulo() + "/" + permission.getOperacion();
-        Set<String> allowedKeys = target == Rol.CUIDADOR ? CONFIGURABLE_CAREGIVER_PERMISSIONS : CONFIGURABLE_PROFESSIONAL_PERMISSIONS;
-        if (!allowedKeys.contains(key)) {
+        if (!CONFIGURABLE_PROFESSIONAL_PERMISSIONS.contains(key)) {
             throw new SecurityException("El permiso solicitado no está disponible para configuración desde la interfaz.");
         }
         repositorio.guardarPermiso(target, permission);

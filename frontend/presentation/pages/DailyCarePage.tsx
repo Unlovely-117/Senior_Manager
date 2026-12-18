@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
     createCareLog,
-    createMedication,
     createVitalSign,
     listCareLogs,
-    listMedications,
     listMyPermissions,
     listPatients,
     listVitalSigns,
@@ -17,7 +15,8 @@ import {
     validateIntRange,
     validateTextBounds,
 } from '../../domain/models/validation';
-import type { CareShiftLog, MedicationRecord, VitalSignRecord } from '../../infrastructure/managementApi';
+import type { CareShiftLog, VitalSignRecord } from '../../infrastructure/managementApi';
+import { SearchableSelect } from '../components/SearchableSelect';
 
 const formatDateTime = (value: string): string => {
     const parsed = new Date(value);
@@ -25,14 +24,14 @@ const formatDateTime = (value: string): string => {
 };
 
 export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
-    const [tab, setTab] = useState<'signos' | 'medicamentos' | 'bitacora'>('signos');
+    const [tab, setTab] = useState<'signos' | 'bitacora'>('signos');
     const [patients, setPatients] = useState<Patient[]>([]);
     const [vitals, setVitals] = useState<VitalSignRecord[]>([]);
-    const [medications, setMedications] = useState<MedicationRecord[]>([]);
     const [careLogs, setCareLogs] = useState<CareShiftLog[]>([]);
     const [permissions, setPermissions] = useState<RolePermission[]>([]);
     const [search, setSearch] = useState('');
-    const [selectedPatientId, setSelectedPatientId] = useState('');
+    const [filterPatientId, setFilterPatientId] = useState('');
+    const [formPatientId, setFormPatientId] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -47,14 +46,6 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
     const [respiratoryRate, setRespiratoryRate] = useState('16');
     const [vitalObs, setVitalObs] = useState('');
 
-    // Medications
-    const [medication, setMedication] = useState('');
-    const [dose, setDose] = useState('');
-    const [route, setRoute] = useState('Oral');
-    const [medTime, setMedTime] = useState('08:00');
-    const [medStatus, setMedStatus] = useState('ADMINISTRADO');
-    const [medNotes, setMedNotes] = useState('');
-
     // Care log
     const [shift, setShift] = useState('MAÑANA');
     const [feeding, setFeeding] = useState('Completa');
@@ -68,16 +59,14 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         setLoading(true);
         setError('');
         try {
-            const [pts, v, m, l, perms] = await Promise.all([
+            const [pts, v, l, perms] = await Promise.all([
                 listPatients().catch(() => [] as Patient[]),
                 listVitalSigns(),
-                listMedications(),
                 listCareLogs(),
                 role === 'admin' ? Promise.resolve([] as RolePermission[]) : listMyPermissions().catch(() => [] as RolePermission[]),
             ]);
             setPatients(pts.filter((p) => p.active));
             setVitals(v);
-            setMedications(m);
             setCareLogs(l);
             setPermissions(perms);
         } catch (err) {
@@ -91,16 +80,17 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         void loadAll();
     }, [role]);
 
-    const filteredPatients = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        if (!term) return patients;
-        return patients.filter((p) =>
-            p.fullName.toLowerCase().includes(term) || p.document.toLowerCase().includes(term),
-        );
-    }, [patients, search]);
+    const patientOptions = useMemo(
+        () => patients.map((p) => ({
+            value: p.id,
+            label: `${p.fullName} · ${p.document}`,
+            searchText: `${p.fullName} ${p.document}`,
+        })),
+        [patients],
+    );
 
     const matchesSearch = (patientId: string, patientName: string) => {
-        if (selectedPatientId && patientId !== selectedPatientId) return false;
+        if (filterPatientId && patientId !== filterPatientId) return false;
         const term = search.trim().toLowerCase();
         return !term || patientName.toLowerCase().includes(term);
     };
@@ -109,8 +99,8 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         event.preventDefault();
         setError('');
         setNotice('');
-        if (!selectedPatientId) {
-            setError('Selecciona un adulto mayor.');
+        if (!formPatientId) {
+            setError('Selecciona un adulto mayor activo antes de registrar los signos vitales.');
             return;
         }
         const errs = [
@@ -133,7 +123,7 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         setSubmitting(true);
         try {
             const res = await createVitalSign({
-                patientId: selectedPatientId,
+                patientId: formPatientId,
                 systolic,
                 diastolic,
                 heartRate,
@@ -142,7 +132,7 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                 respiratoryRate,
                 observations: vitalObs.trim(),
             });
-            setNotice(res.message ?? 'Registro de cuidado diario guardado.');
+            setNotice(res.message ?? 'Signos vitales registrados correctamente.');
             setVitalObs('');
             await loadAll();
         } catch (err) {
@@ -152,54 +142,12 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         }
     };
 
-    const handleCreateMed = async (event: FormEvent) => {
-        event.preventDefault();
-        setError('');
-        setNotice('');
-        if (!selectedPatientId) {
-            setError('Selecciona un adulto mayor.');
-            return;
-        }
-        const errs = [
-            validateTextBounds(medication, 'El nombre del medicamento', 2, 120),
-            validateTextBounds(dose, 'La dosis', 1, 80),
-            validateTextBounds(route, 'La vía de administración', 2, 60),
-            validateTextBounds(medTime, 'La hora', 4, 20),
-        ];
-        const firstErr = errs.find(Boolean);
-        if (firstErr) {
-            setError(firstErr);
-            return;
-        }
-        setSubmitting(true);
-        try {
-            const res = await createMedication({
-                patientId: selectedPatientId,
-                medication: medication.trim(),
-                dose: dose.trim(),
-                route: route.trim(),
-                time: medTime.trim(),
-                status: medStatus,
-                notes: medNotes.trim() || 'Sin novedades',
-            });
-            setNotice(res.message ?? 'Registro de cuidado diario guardado.');
-            setMedication('');
-            setDose('');
-            setMedNotes('');
-            await loadAll();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'No se pudo registrar el medicamento.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
     const handleCreateLog = async (event: FormEvent) => {
         event.preventDefault();
         setError('');
         setNotice('');
-        if (!selectedPatientId) {
-            setError('Selecciona un adulto mayor.');
+        if (!formPatientId) {
+            setError('Selecciona un adulto mayor activo antes de registrar la bitácora.');
             return;
         }
         const logErr = validateTextBounds(logNotes, 'Las novedades de la bitácora', 5, 2000);
@@ -210,14 +158,14 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
         setSubmitting(true);
         try {
             const res = await createCareLog({
-                patientId: selectedPatientId,
+                patientId: formPatientId,
                 shift,
                 feeding: feeding.trim(),
                 hygiene: hygiene.trim(),
                 mobility: mobility.trim(),
                 notes: logNotes.trim(),
             });
-            setNotice(res.message ?? 'Registro de cuidado diario guardado.');
+            setNotice(res.message ?? 'Bitácora de turno guardada.');
             setLogNotes('');
             await loadAll();
         } catch (err) {
@@ -235,23 +183,23 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                         <p className="text-xs font-bold uppercase tracking-wider text-[#0d7377]">
                             {canCreate ? 'Registro y seguimiento diario' : 'Vista clínica de solo lectura'}
                         </p>
-                        <h3 className="text-lg font-bold text-[#102a36]">Signos vitales, medicamentos y bitácora de turno</h3>
+                        <h3 className="text-lg font-bold text-[#102a36]">Signos vitales y bitácora de turno</h3>
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <input
                             type="search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Buscar paciente por nombre o documento…"
+                            placeholder="Filtrar historial por paciente…"
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:w-64"
                         />
                         <select
-                            value={selectedPatientId}
-                            onChange={(e) => setSelectedPatientId(e.target.value)}
+                            value={filterPatientId}
+                            onChange={(e) => setFilterPatientId(e.target.value)}
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:w-64"
                         >
-                            <option value="">Todos los pacientes ({filteredPatients.length})</option>
-                            {filteredPatients.map((p) => (
+                            <option value="">Todos los pacientes activos ({patients.length})</option>
+                            {patients.map((p) => (
                                 <option key={p.id} value={p.id}>{p.fullName} · {p.document}</option>
                             ))}
                         </select>
@@ -261,7 +209,6 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                 <div className="mt-4 flex flex-wrap gap-2">
                     {([
                         ['signos', `Signos vitales (${vitals.length})`],
-                        ['medicamentos', `Medicamentos (${medications.length})`],
                         ['bitacora', `Bitácora de turno (${careLogs.length})`],
                     ] as const).map(([key, label]) => (
                         <button
@@ -288,6 +235,18 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                     {canCreate && (
                         <form onSubmit={handleCreateVital} className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
                             <h4 className="text-sm font-bold text-[#102a36]">Registrar signos vitales *</h4>
+                            <p className="mt-0.5 text-xs text-slate-500">Solo se muestran pacientes activos disponibles para tu rol.</p>
+                            <div className="mt-3">
+                                <SearchableSelect
+                                    label="Paciente activo *"
+                                    value={formPatientId}
+                                    options={patientOptions}
+                                    placeholder="Selecciona un paciente activo…"
+                                    searchPlaceholder="Buscar paciente por nombre o documento…"
+                                    required
+                                    onChange={setFormPatientId}
+                                />
+                            </div>
                             <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                                 <label className="text-xs font-semibold text-slate-700">
                                     Sistólica (60–260) *
@@ -319,7 +278,7 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                                 <input type="text" value={vitalObs} onChange={(e) => setVitalObs(e.target.value.slice(0, 500))} placeholder="Estado general durante la toma…" className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
                             </label>
                             <div className="mt-3 flex justify-end">
-                                <button type="submit" disabled={submitting} className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white">Guardar signos</button>
+                                <button type="submit" disabled={submitting || patients.length === 0} className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Guardar signos</button>
                             </div>
                         </form>
                     )}
@@ -340,73 +299,23 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                 </>
             )}
 
-            {tab === 'medicamentos' && (
-                <>
-                    {canCreate && (
-                        <form onSubmit={handleCreateMed} className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
-                            <h4 className="text-sm font-bold text-[#102a36]">Registrar administración de medicamento *</h4>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Medicamento (2–120 caracteres) *
-                                    <input type="text" value={medication} onChange={(e) => setMedication(e.target.value.slice(0, 120))} required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
-                                </label>
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Dosis (1–80 caracteres) *
-                                    <input type="text" value={dose} onChange={(e) => setDose(e.target.value.slice(0, 80))} placeholder="Ej. 50 mg" required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
-                                </label>
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Vía *
-                                    <select value={route} onChange={(e) => setRoute(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal">
-                                        <option value="Oral">Oral</option>
-                                        <option value="Sublingual">Sublingual</option>
-                                        <option value="Tópica">Tópica</option>
-                                        <option value="Inhalatoria">Inhalatoria</option>
-                                        <option value="Intramuscular">Intramuscular</option>
-                                        <option value="Subcutánea">Subcutánea</option>
-                                    </select>
-                                </label>
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Hora *
-                                    <input type="time" value={medTime} onChange={(e) => setMedTime(e.target.value)} required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
-                                </label>
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Estado *
-                                    <select value={medStatus} onChange={(e) => setMedStatus(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal">
-                                        <option value="ADMINISTRADO">Administrado</option>
-                                        <option value="OMITIDO">Omitido</option>
-                                        <option value="RECHAZADO">Rechazado</option>
-                                    </select>
-                                </label>
-                                <label className="text-xs font-semibold text-slate-700">
-                                    Observaciones
-                                    <input type="text" value={medNotes} onChange={(e) => setMedNotes(e.target.value.slice(0, 500))} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
-                                </label>
-                            </div>
-                            <div className="mt-3 flex justify-end">
-                                <button type="submit" disabled={submitting} className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white">Registrar medicamento</button>
-                            </div>
-                        </form>
-                    )}
-                    <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm space-y-2">
-                        {loading ? <p className="text-sm text-slate-500">Cargando…</p> : medications.filter((m) => matchesSearch(m.patientId, m.patientName)).map((m) => (
-                            <div key={m.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
-                                <div className="flex flex-wrap justify-between gap-2">
-                                    <strong className="text-sm text-[#102a36]">{m.patientName} · {m.medication} ({m.dose})</strong>
-                                    <span className="rounded-full bg-teal-50 px-2.5 py-0.5 font-bold text-[#0d7377]">{m.status}</span>
-                                </div>
-                                <p className="mt-1 text-slate-600">Vía: {m.route} · Hora: {m.time} · Registrado: {formatDateTime(m.recordedAt)}</p>
-                                {m.notes && <p className="mt-1 text-slate-600">{m.notes}</p>}
-                            </div>
-                        ))}
-                    </div>
-                </>
-            )}
-
             {tab === 'bitacora' && (
                 <>
                     {canCreate && (
                         <form onSubmit={handleCreateLog} className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
                             <h4 className="text-sm font-bold text-[#102a36]">Registrar bitácora de turno *</h4>
+                            <p className="mt-0.5 text-xs text-slate-500">Solo se muestran pacientes activos disponibles para tu rol.</p>
+                            <div className="mt-3">
+                                <SearchableSelect
+                                    label="Paciente activo *"
+                                    value={formPatientId}
+                                    options={patientOptions}
+                                    placeholder="Selecciona un paciente activo…"
+                                    searchPlaceholder="Buscar paciente por nombre o documento…"
+                                    required
+                                    onChange={setFormPatientId}
+                                />
+                            </div>
                             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <label className="text-xs font-semibold text-slate-700">
                                     Turno *
@@ -434,7 +343,7 @@ export const DailyCarePage: React.FC<{ role: AccountRole }> = ({ role }) => {
                                 <textarea value={logNotes} onChange={(e) => setLogNotes(e.target.value.slice(0, 2000))} rows={2} required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" />
                             </label>
                             <div className="mt-3 flex justify-end">
-                                <button type="submit" disabled={submitting} className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white">Guardar bitácora</button>
+                                <button type="submit" disabled={submitting || patients.length === 0} className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Guardar bitácora</button>
                             </div>
                         </form>
                     )}

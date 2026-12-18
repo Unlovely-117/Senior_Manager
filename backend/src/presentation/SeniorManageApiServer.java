@@ -303,15 +303,24 @@ public final class SeniorManageApiServer {
             }
             sendError(exchange, 404, "Ruta no encontrada.");
         } catch (IllegalArgumentException exception) {
-            sendError(exchange, 400, exception.getMessage());
+            String message = exception.getMessage();
+            if (message != null && message.startsWith("Invalid UUID string")) {
+                message = "El identificador seleccionado no es válido. Recarga la página e intenta nuevamente.";
+            } else if (message == null || message.isBlank()) {
+                message = "Verifica los datos ingresados e intenta nuevamente.";
+            }
+            sendError(exchange, 400, message);
         } catch (PersistenceException exception) {
             logFailure("Persistencia", exception);
-            sendError(exchange, 503, "La persistencia no está disponible.");
+            String detail = exception.getMessage();
+            sendError(exchange, 503, (detail != null && !detail.isBlank())
+                ? detail + " Verifica la conexión con la base de datos e intenta nuevamente."
+                : "La base de datos no está disponible en este momento. Intenta nuevamente en unos segundos.");
         } catch (SecurityException exception) {
             sendError(exchange, 403, exception.getMessage());
         } catch (Exception exception) {
             logFailure("Error interno", exception);
-            sendError(exchange, 500, "Error interno del servidor.");
+            sendError(exchange, 500, "Ocurrió un error inesperado en el servidor. Intenta nuevamente o contacta al administrador.");
         } finally {
             exchange.close();
         }
@@ -665,13 +674,48 @@ public final class SeniorManageApiServer {
         }
         if (localZoned.toInstant().isBefore(Instant.now().minusSeconds(60))) {
             throw new IllegalArgumentException(
-                "No se pueden programar citas en días u horas pasadas. Selecciona el día actual o una fecha posterior.");
+                "No se pueden programar citas o sesiones en días u horas pasadas. Selecciona el día actual o una fecha posterior.");
+        }
+        if (localZoned.toInstant().isAfter(ZonedDateTime.now(businessZone).plusMonths(4).toInstant())) {
+            throw new IllegalArgumentException(
+                "Las citas y sesiones solo se pueden programar hasta con 4 meses de anticipación.");
         }
         LocalTime time = localZoned.toLocalTime();
         if (time.isBefore(LocalTime.of(7, 0)) || time.isAfter(LocalTime.of(20, 0))) {
-            throw new IllegalArgumentException("El horario de la cita debe estar entre las 7:00 a. m. y las 8:00 p. m.");
+            throw new IllegalArgumentException("El horario de la cita o sesión debe estar entre las 7:00 a. m. y las 8:00 p. m.");
         }
         return localZoned.toOffsetDateTime().toString();
+    }
+
+    private void validateNotBeforePatientBirthDate(UUID patientId, LocalDate date, String actionLabel) {
+        if (patientId == null || date == null) return;
+        try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(
+                "SELECT fecha_nacimiento FROM pacientes WHERE id = ?")) {
+            q.setObject(1, patientId);
+            try (ResultSet r = q.executeQuery()) {
+                if (r.next()) {
+                    java.sql.Date sqlBirth = r.getDate(1);
+                    if (sqlBirth != null) {
+                        LocalDate birthDate = sqlBirth.toLocalDate();
+                        if (date.isBefore(birthDate)) {
+                            throw new IllegalArgumentException(
+                                "No se puede registrar " + actionLabel + " antes de la fecha de nacimiento del paciente (" + birthDate + ").");
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new PersistenceException("No se pudo validar la fecha de nacimiento del paciente.", e);
+        }
+    }
+
+    private UUID patientIdForAppointment(UUID appointmentId, Connection c) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement("SELECT paciente_id FROM citas WHERE id = ?")) {
+            q.setObject(1, appointmentId);
+            try (ResultSet r = q.executeQuery()) {
+                return r.next() ? r.getObject(1, UUID.class) : null;
+            }
+        }
     }
 
     private boolean professionalHasAppointmentConflict(UUID professionalId, String isoDateTime, UUID excludeAppointmentId) {
@@ -1327,6 +1371,7 @@ public final class SeniorManageApiServer {
                 UUID profUuid = UUID.fromString(professionalId);
                 if (session.role == Rol.ADMINISTRADOR && !isActiveAssignment(patientId, profUuid)) { sendError(exchange,400,"La cita requiere un paciente activo asignado a un profesional activo."); return; }
                 String validatedDate = validateAppointmentDateTime(required(form, "date"));
+                validateNotBeforePatientBirthDate(patientId, OffsetDateTime.parse(validatedDate).toLocalDate(), "una cita");
                 if (professionalHasAppointmentConflict(profUuid, validatedDate, null)) {
                     sendError(exchange, 409, "El profesional seleccionado ya tiene una cita asignada en ese mismo día y hora. Selecciona un horario en el que esté libre.");
                     return;
@@ -1386,6 +1431,10 @@ public final class SeniorManageApiServer {
                     String validatedDateUpdate = null;
                     if (rawDateUpdate != null && !rawDateUpdate.isBlank()) {
                         validatedDateUpdate = validateAppointmentDateTime(rawDateUpdate);
+                        validateNotBeforePatientBirthDate(
+                            patientIdForAppointment(id, c),
+                            OffsetDateTime.parse(validatedDateUpdate).toLocalDate(),
+                            "una cita");
                         if (professionalHasAppointmentConflict(currentProfessionalId, validatedDateUpdate, id)) {
                             sendError(exchange, 409, "El profesional ya tiene otra cita asignada en ese mismo día y hora.");
                             return;
@@ -1834,9 +1883,6 @@ public final class SeniorManageApiServer {
                 && !assignmentManagement.puedeAcceder(session.email, associatedPatient.getId())) {
             sendError(exchange, 403, "El paciente no esta asignado al profesional autenticado."); return;
         }
-        if (session.role == Rol.CUIDADOR && !"GET".equals(method)) {
-            sendError(exchange, 403, "El rol Cuidador solo puede consultar datos del paciente."); return;
-        }
 
         if (patientRoot) {
             if (segments.length == 1 && "GET".equals(method)) {
@@ -1889,12 +1935,14 @@ public final class SeniorManageApiServer {
                 sendJson(exchange, 200, serializeAntecedents(historyManagement.listarPorPaciente(associatedPatient.getId())));
             } else if (segments.length == 3 && "antecedentes".equals(segments[2]) && "POST".equals(method)) {
                 Map<String, String> form = readForm(exchange);
+                LocalDate historyDate = requiredDate(form.get("date"));
+                validateNotBeforePatientBirthDate(associatedPatient.getId(), historyDate, "un antecedente");
                 try {
                     Antecedente created = historyManagement.registrar(
                         associatedPatient.getId(),
                         boundedTextMinMax(form, "type", 3, 80, "El tipo de antecedente"),
                         boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
-                        requiredDate(form.get("date")));
+                        historyDate);
                     sendJson(exchange, 201, serializeAntecedent(created));
                 } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
             }
@@ -1904,12 +1952,14 @@ public final class SeniorManageApiServer {
             sendJson(exchange, 200, serializeAntecedent(linkedHistory));
         } else if ("PUT".equals(method)) {
             Map<String, String> form = readForm(exchange);
+            LocalDate historyDate = requiredDate(form.get("date"));
+            validateNotBeforePatientBirthDate(associatedPatient.getId(), historyDate, "un antecedente");
             try {
                 boolean updated = historyManagement.actualizar(
                     linkedHistory.getId(),
                     boundedTextMinMax(form, "type", 3, 80, "El tipo de antecedente"),
                     boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
-                    requiredDate(form.get("date")));
+                    historyDate);
                 if (!updated) sendError(exchange, 404, "Antecedente no encontrado.");
                 else sendJson(exchange, 200, serializeAntecedent(historyManagement.buscar(linkedHistory.getId()).orElseThrow()));
             } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
@@ -2263,6 +2313,7 @@ public final class SeniorManageApiServer {
                 return;
             }
             String validatedDate = validateAppointmentDateTime(required(form, "scheduledDate"));
+            validateNotBeforePatientBirthDate(patientId, OffsetDateTime.parse(validatedDate).toLocalDate(), "una sesión clínica");
             String obs = boundedText(form, "observations", 500, false);
             String rawCitaId = form.getOrDefault("appointmentId", "").trim();
             String rawPlanId = form.getOrDefault("planId", "").trim();
@@ -2404,30 +2455,7 @@ public final class SeniorManageApiServer {
                     return;
                 }
                 if ("medicamentos".equals(sub)) {
-                    String sql = "SELECT t.id, t.paciente_id, p.nombre_completo, t.medicamento, t.dosis, t.via, t.hora_administracion, t.estado, t.notas, t.registrado_en "
-                        + "FROM seguimientos_medicamentos t JOIN pacientes p ON p.id = t.paciente_id " + filterClause + "ORDER BY t.registrado_en DESC LIMIT 200";
-                    try (PreparedStatement q = c.prepareStatement(sql)) {
-                        if (session.role == Rol.PROFESIONAL) q.setString(1, session.email);
-                        try (ResultSet r = q.executeQuery()) {
-                            StringBuilder out = new StringBuilder("[");
-                            boolean first = true;
-                            while (r.next()) {
-                                if (!first) out.append(',');
-                                first = false;
-                                out.append("{\"id\":").append(json(r.getString(1)))
-                                    .append(",\"patientId\":").append(json(r.getString(2)))
-                                    .append(",\"patientName\":").append(json(r.getString(3)))
-                                    .append(",\"medication\":").append(json(r.getString(4)))
-                                    .append(",\"dose\":").append(jsonOrEmpty(r.getString(5)))
-                                    .append(",\"route\":").append(jsonOrEmpty(r.getString(6)))
-                                    .append(",\"time\":").append(jsonOrEmpty(r.getString(7)))
-                                    .append(",\"status\":").append(json(r.getString(8)))
-                                    .append(",\"notes\":").append(jsonOrEmpty(r.getString(9)))
-                                    .append(",\"recordedAt\":").append(json(r.getString(10))).append('}');
-                            }
-                            sendJson(exchange, 200, out.append(']').toString());
-                        }
-                    }
+                    sendError(exchange, 410, "El módulo de medicamentos fue deshabilitado.");
                     return;
                 }
                 if ("bitacora".equals(sub)) {
@@ -2496,24 +2524,7 @@ public final class SeniorManageApiServer {
                 return;
             }
             if ("medicamentos".equals(sub)) {
-                String med = boundedTextMinMax(form, "medication", 2, 120, "El nombre del medicamento");
-                String dose = boundedTextMinMax(form, "dose", 1, 80, "La dosis");
-                String route = boundedTextMinMax(form, "route", 2, 60, "La vía de administración");
-                String time = boundedTextMinMax(form, "time", 4, 20, "La hora de administración");
-                String status = required(form, "status").toUpperCase(Locale.ROOT);
-                if (!Set.of("ADMINISTRADO", "OMITIDO", "RECHAZADO").contains(status)) {
-                    throw new IllegalArgumentException("El estado del medicamento debe ser ADMINISTRADO, OMITIDO o RECHAZADO.");
-                }
-                String notes = boundedTextMinMax(form, "notes", 2, 500, "Las observaciones del medicamento");
-                try (PreparedStatement q = c.prepareStatement(
-                        "INSERT INTO seguimientos_medicamentos(id, paciente_id, medicamento, dosis, via, hora_administracion, estado, notas, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                    q.setObject(1, UUID.randomUUID()); q.setObject(2, patientId);
-                    q.setString(3, med); q.setString(4, dose); q.setString(5, route);
-                    q.setString(6, time); q.setString(7, status); q.setString(8, notes); q.setObject(9, actor);
-                    q.executeUpdate();
-                }
-                recordAuditEvent(session, "CREATE", "MEDICAMENTO", patientId.toString(), "Administración registrada: " + med);
-                sendMessage(exchange, 201, "Administración de medicamento registrada.");
+                sendError(exchange, 410, "El módulo de medicamentos fue deshabilitado.");
                 return;
             }
             if ("bitacora".equals(sub)) {
@@ -2785,9 +2796,7 @@ public final class SeniorManageApiServer {
     }
 
     private String roleForClient(Rol role) {
-        if (role == Rol.ADMINISTRADOR) return "admin";
-        if (role == Rol.CUIDADOR) return "caregiver";
-        return "professional";
+        return role == Rol.ADMINISTRADOR ? "admin" : "professional";
     }
 
     private Map<String, String> readForm(HttpExchange exchange) throws IOException {
@@ -2849,10 +2858,7 @@ public final class SeniorManageApiServer {
         if ("professional".equalsIgnoreCase(role) || "PROFESIONAL".equalsIgnoreCase(role)) {
             return Rol.PROFESIONAL;
         }
-        if ("caregiver".equalsIgnoreCase(role) || "cuidador".equalsIgnoreCase(role) || "CUIDADOR".equalsIgnoreCase(role)) {
-            return Rol.CUIDADOR;
-        }
-        throw new IllegalArgumentException("El rol indicado no es válido.");
+        throw new IllegalArgumentException("El rol indicado no es válido. Usa Administrador o Profesional.");
     }
 
     private boolean parseBoolean(String value) {

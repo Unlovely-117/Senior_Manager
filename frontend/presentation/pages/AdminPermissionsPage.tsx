@@ -43,13 +43,12 @@ const permissionCatalog: ReadonlyArray<PermissionDefinition> = [
     { module: 'SESIONES', moduleLabel: 'Sesiones clínicas', operation: 'READ', operationLabel: 'Consultar sesiones y métricas', professionalConfigurable: true },
     { module: 'SESIONES', moduleLabel: 'Sesiones clínicas', operation: 'CREATE', operationLabel: 'Programar sesión clínica', professionalConfigurable: true },
     { module: 'SESIONES', moduleLabel: 'Sesiones clínicas', operation: 'UPDATE', operationLabel: 'Registrar realización y métricas', professionalConfigurable: true },
-    { module: 'CUIDADO_DIARIO', moduleLabel: 'Cuidado diario (signos, medicamentos, bitácora)', operation: 'READ', operationLabel: 'Consultar registros de cuidado diario', professionalConfigurable: true, caregiverConfigurable: true },
-    { module: 'CUIDADO_DIARIO', moduleLabel: 'Cuidado diario (signos, medicamentos, bitácora)', operation: 'CREATE', operationLabel: 'Registrar signos vitales, medicamentos y bitácora', professionalConfigurable: true, caregiverConfigurable: true },
+    { module: 'CUIDADO_DIARIO', moduleLabel: 'Cuidado diario (signos vitales y bitácora)', operation: 'READ', operationLabel: 'Consultar registros de cuidado diario', professionalConfigurable: true },
+    { module: 'CUIDADO_DIARIO', moduleLabel: 'Cuidado diario (signos vitales y bitácora)', operation: 'CREATE', operationLabel: 'Registrar signos vitales y bitácora', professionalConfigurable: true },
     { module: 'AUDITORIA', moduleLabel: 'Auditoría y RLS', operation: 'READ', operationLabel: 'Consultar bitácora de auditoría y RLS', professionalConfigurable: false },
 ];
 
 const professionalCatalog = permissionCatalog.filter((item) => item.professionalConfigurable);
-const caregiverCatalog = permissionCatalog.filter((item) => item.caregiverConfigurable);
 
 function errorMessage(error: unknown): string {
     if (error instanceof ApiRequestError) {
@@ -84,11 +83,7 @@ export const AdminPermissionsPage: FC = () => {
         [permissions],
     );
 
-    const visiblePermissions = role === 'admin'
-        ? permissionCatalog
-        : role === 'caregiver'
-            ? caregiverCatalog
-            : professionalCatalog;
+    const visiblePermissions = role === 'admin' ? permissionCatalog : professionalCatalog;
 
     const filteredPermissions = useMemo(() => {
         const term = search.trim().toLocaleLowerCase();
@@ -128,7 +123,7 @@ export const AdminPermissionsPage: FC = () => {
                 <p className="mt-1 text-sm text-gray-500">El Administrador conserva control total del sistema; los permisos operativos del Profesional son configurables.</p>
             </header>
 
-            <div className="grid gap-4 md:grid-cols-3" role="group" aria-label="Seleccionar rol">
+            <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label="Seleccionar rol">
                 <button
                     type="button"
                     aria-pressed={role === 'admin'}
@@ -161,30 +156,12 @@ export const AdminPermissionsPage: FC = () => {
                     </div>
                     <p className="mt-2 text-sm text-slate-600">Solo funciones clínicas sobre pacientes con asignación vigente, ajustables mediante interruptores.</p>
                 </button>
-                <button
-                    type="button"
-                    aria-pressed={role === 'caregiver'}
-                    onClick={() => setRole('caregiver')}
-                    className={`rounded-2xl border p-5 text-left transition ${role === 'caregiver'
-                        ? 'border-[#0d7377] bg-teal-50/70 shadow-sm ring-2 ring-[#0d7377]/20'
-                        : 'border-slate-200 bg-white hover:border-teal-300'}`}
-                >
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-base font-bold text-[#102a36]">Cuidador</span>
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                            Configurable · {caregiverCatalog.length} permisos
-                        </span>
-                    </div>
-                    <p className="mt-2 text-sm text-slate-600">Registro y consulta de cuidado diario (signos vitales, medicamentos, bitácora) y lectura básica de pacientes.</p>
-                </button>
             </div>
 
             <div className="rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950">
                 {role === 'admin'
-                    ? 'El rol Administrador dispone de acceso total permanente a todas las funciones del sistema y mantiene siempre mayor jerarquía que el Profesional y el Cuidador.'
-                    : role === 'caregiver'
-                        ? 'Los cambios aplican a todas las cuentas con rol Cuidador y se guardan inmediatamente en PostgreSQL.'
-                        : 'Los cambios aplican a todas las cuentas con rol Profesional y se guardan inmediatamente en PostgreSQL. El acceso clínico siempre queda acotado a los pacientes asignados vigentes.'}
+                    ? 'El rol Administrador dispone de acceso total permanente a todas las funciones del sistema y mantiene siempre mayor jerarquía que el Profesional.'
+                    : 'Los cambios aplican a todas las cuentas con rol Profesional y se guardan inmediatamente en PostgreSQL. El acceso clínico siempre queda acotado a los pacientes asignados vigentes.'}
             </div>
 
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}

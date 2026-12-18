@@ -17,7 +17,6 @@ import { ProfessionalProfilePage } from '../pages/ProfessionalProfilePage';
 import { SessionsPage } from '../pages/SessionsPage';
 import { DailyCarePage } from '../pages/DailyCarePage';
 import { AdminAuditPage } from '../pages/AdminAuditPage';
-import { CaregiverMenu } from '../pages/CaregiverMenu';
 import { WorkspaceShell } from '../components/WorkspaceShell';
 
 export const AppRouter: React.FC = () => {
@@ -56,13 +55,7 @@ export const AppRouter: React.FC = () => {
             .then((restoredSession) => {
                 if (isCurrent && restoredSession) {
                     setSession(restoredSession);
-                    setCurrentView(
-                        restoredSession.role === 'admin'
-                            ? 'panel'
-                            : restoredSession.role === 'caregiver'
-                                ? 'cuidado-diario'
-                                : 'mi-ficha',
-                    );
+                    setCurrentView(restoredSession.role === 'admin' ? 'panel' : 'mi-ficha');
                 }
             })
             .catch((error: unknown) => {
@@ -159,13 +152,7 @@ export const AppRouter: React.FC = () => {
                 role: authenticatedUser.role,
                 mustChangePassword: authenticatedUser.mustChangePassword,
             });
-            setCurrentView(
-                authenticatedUser.role === 'admin'
-                    ? 'panel'
-                    : authenticatedUser.role === 'caregiver'
-                        ? 'cuidado-diario'
-                        : 'mi-ficha',
-            );
+            setCurrentView(authenticatedUser.role === 'admin' ? 'panel' : 'mi-ficha');
             setPassword('');
         } catch (error) {
             setLoginError(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
@@ -239,16 +226,6 @@ export const AppRouter: React.FC = () => {
                     return <ProfessionalProfilePage />;
                 default:
                     return <ProfessionalDashboardPage onNavigate={setCurrentView} />;
-            }
-        }
-
-        if (role === 'caregiver') {
-            switch (currentView) {
-                case 'mis-pacientes':
-                    return <ElderlyPage isCaregiver />;
-                case 'cuidado-diario':
-                default:
-                    return <DailyCarePage role="caregiver" />;
             }
         }
 
@@ -341,7 +318,7 @@ export const AppRouter: React.FC = () => {
                                     {!selectedRole && <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-xl text-[#0d7377]" aria-hidden="true">✦</div>}
                                     <p className="text-sm font-semibold text-[#0d7377]">{selectedRole ? 'Acceso seguro' : 'Bienvenido'}</p>
                                     <h2 id="welcome-heading" className="mt-1 text-xl font-bold tracking-tight text-gray-900">
-                                        {selectedRole ? `Iniciar sesión · ${selectedRole === 'admin' ? 'Administrador' : selectedRole === 'caregiver' ? 'Cuidador' : 'Profesional'}` : '¿Cómo deseas ingresar?'}
+                                        {selectedRole ? `Iniciar sesión · ${selectedRole === 'admin' ? 'Administrador' : 'Profesional'}` : '¿Cómo deseas ingresar?'}
                                     </h2>
                                     <p className="mt-1 text-xs leading-5 text-gray-500">
                                         {selectedRole ? 'Ingresa las credenciales de tu cuenta autorizada.' : 'Selecciona tu perfil y luego inicia sesión para continuar.'}
@@ -431,23 +408,6 @@ export const AppRouter: React.FC = () => {
                                             </span>
                                             <span className="text-xl text-gray-300 transition group-hover:translate-x-1 group-hover:text-cyan-700" aria-hidden="true">→</span>
                                         </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => { setSelectedRole('caregiver'); setCurrentView('cuidado-diario'); setLoginError(''); setSessionNotice(''); }}
-                                            className="group flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-100"
-                                        >
-                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/15" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-                                                    <path d="M12 4.5a3.25 3.25 0 1 1 0 6.5 3.25 3.25 0 0 1 0-6.5ZM5.5 19.5a6.5 6.5 0 0 1 13 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                                                </svg>
-                                            </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block font-semibold text-gray-900">Cuidador</span>
-                                                <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">Registra signos vitales, medicamentos y bitácora de turno.</span>
-                                            </span>
-                                            <span className="text-xl text-gray-300 transition group-hover:translate-x-1 group-hover:text-emerald-700" aria-hidden="true">→</span>
-                                        </button>
                                     </div>
                                 )}
 
@@ -488,28 +448,6 @@ export const AppRouter: React.FC = () => {
                 userEmail={session?.email ?? ''}
                 themeButton={themeButton}
                 menu={<AdminMenu currentView={currentView} onSelectView={setCurrentView} />}
-                onSignOut={() => void handleSignOut()}
-            >
-                {renderCurrentView()}
-            </WorkspaceShell>
-        );
-    }
-
-    if (role === 'caregiver') {
-        const caregiverTitles: Record<string, string> = {
-            'cuidado-diario': 'Cuidado diario',
-            'mis-pacientes': 'Adultos mayores',
-        };
-
-        return (
-            <WorkspaceShell
-                workspaceLabel="Cuidado diario"
-                pageTitle={caregiverTitles[currentView] ?? 'Cuidado diario'}
-                welcomeText={`Hola, ${session?.name ?? ''}. Registra signos vitales, medicamentos y bitácora.`}
-                userName={session?.name ?? ''}
-                userEmail={session?.email ?? ''}
-                themeButton={themeButton}
-                menu={<CaregiverMenu currentView={currentView} onSelectView={setCurrentView} />}
                 onSignOut={() => void handleSignOut()}
             >
                 {renderCurrentView()}
