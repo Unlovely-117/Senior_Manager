@@ -13,6 +13,7 @@ import type { Patient, Professional, RolePermission } from '../../domain/models/
 import { validateTextBounds } from '../../domain/models/validation';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CollapsibleCard } from '../components/CollapsibleCard';
+import { SearchableSelect } from '../components/SearchableSelect';
 
 type Props = { onNavigate?: (view: string) => void; isAdmin?: boolean };
 
@@ -21,6 +22,12 @@ const inputClass = 'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p
 function formatLocalDateTimeMin(date = new Date()): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatLocalDateTimeMax(base = new Date()): string {
+    const limit = new Date(base);
+    limit.setMonth(limit.getMonth() + 4);
+    return formatLocalDateTimeMin(limit);
 }
 
 function toLocalIsoWithOffset(date: Date): string {
@@ -47,6 +54,8 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
     const [myPermissions, setMyPermissions] = useState<RolePermission[] | null>(null);
     const [appointmentsRestricted, setAppointmentsRestricted] = useState(false);
     const [patientSearch, setPatientSearch] = useState('');
+    const [selectedPatientId, setSelectedPatientId] = useState('');
+    const [selectedProfessionalId, setSelectedProfessionalId] = useState('');
     const [pendingCancel, setPendingCancel] = useState<ClinicalRecord | null>(null);
     const [patientsRestricted, setPatientsRestricted] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -126,8 +135,8 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
         setNotice('');
 
         const data = new FormData(form);
-        const patientId = String(data.get('patientId') ?? '').trim();
-        const professionalId = String(data.get('professionalId') ?? '').trim();
+        const patientId = selectedPatientId.trim();
+        const professionalId = selectedProfessionalId.trim();
         const rawDate = String(data.get('date') ?? '').trim();
         const reason = String(data.get('reason') ?? '').trim();
 
@@ -147,6 +156,12 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
         }
         if (parsedDate.getTime() < Date.now() - 60_000) {
             setError('No se pueden programar citas en días u horas pasadas. Selecciona el día actual o una fecha posterior.');
+            return;
+        }
+        const maxFuture = new Date();
+        maxFuture.setMonth(maxFuture.getMonth() + 4);
+        if (parsedDate.getTime() > maxFuture.getTime()) {
+            setError('Las citas solo se pueden programar hasta con 4 meses de anticipación.');
             return;
         }
         const hours = parsedDate.getHours();
@@ -176,6 +191,8 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
             });
             setNotice('Cita creada y guardada.');
             form.reset();
+            setSelectedPatientId('');
+            setSelectedProfessionalId('');
             await reload();
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'No se pudo guardar la cita.');
@@ -248,31 +265,38 @@ export const AdminAppointmentsPage: FC<Props> = ({ isAdmin = true }) => {
                             El permiso para consultar pacientes está deshabilitado para tu rol; no se pueden listar pacientes disponibles.
                         </p>
                     )}
-                    <label className="text-sm font-semibold text-slate-700">
-                        Paciente *
-                        <select required name="patientId" className={inputClass}>
-                            <option value="">Selecciona un paciente</option>
-                            {patients
-                                .filter((p) => {
-                                    const term = patientSearch.trim().toLowerCase();
-                                    return !term || p.fullName.toLowerCase().includes(term) || p.document.toLowerCase().includes(term);
-                                })
-                                .map((p) => <option key={p.id} value={p.id}>{p.fullName} · {p.document}</option>)}
-                        </select>
-                    </label>
+                    <SearchableSelect
+                        label="Paciente *"
+                        value={selectedPatientId}
+                        options={patients.map((p) => ({
+                            value: p.id,
+                            label: `${p.fullName} · ${p.document}`,
+                            searchText: `${p.fullName} ${p.document}`,
+                        }))}
+                        placeholder="Selecciona un paciente"
+                        searchPlaceholder="Escribe nombre o documento del paciente…"
+                        required
+                        onChange={setSelectedPatientId}
+                    />
                     {isAdmin && (
-                        <label className="text-sm font-semibold text-slate-700">
-                            Profesional *
-                            <select required name="professionalId" className={inputClass}>
-                                <option value="">Selecciona un profesional</option>
-                                {professionals.map((p) => <option key={p.id} value={p.id ?? ''}>{p.name}</option>)}
-                            </select>
-                        </label>
+                        <SearchableSelect
+                            label="Profesional *"
+                            value={selectedProfessionalId}
+                            options={professionals.map((p) => ({
+                                value: p.id ?? '',
+                                label: `${p.name}${p.specialty ? ` · ${p.specialty}` : ''}`,
+                                searchText: `${p.name} ${p.document} ${p.specialty ?? ''}`,
+                            }))}
+                            placeholder="Selecciona un profesional"
+                            searchPlaceholder="Escribe nombre o especialidad del profesional…"
+                            required
+                            onChange={setSelectedProfessionalId}
+                        />
                     )}
                     <label className="text-sm font-semibold text-slate-700">
                         Fecha y hora *
-                        <input required type="datetime-local" name="date" min={formatLocalDateTimeMin()} className={inputClass} />
-                        <span className="mt-1 block text-xs font-normal text-slate-500">Horario permitido: 7:00 a. m. a 8:00 p. m. (día actual o posterior).</span>
+                        <input required type="datetime-local" name="date" min={formatLocalDateTimeMin()} max={formatLocalDateTimeMax()} className={inputClass} />
+                        <span className="mt-1 block text-xs font-normal text-slate-500">Horario permitido: 7:00 a. m. a 8:00 p. m. (hasta 4 meses en el futuro).</span>
                     </label>
                     <label className="text-sm font-semibold text-slate-700">
                         Motivo *

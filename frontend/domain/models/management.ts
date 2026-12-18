@@ -1,4 +1,4 @@
-export type AccountRole = 'admin' | 'professional' | 'caregiver';
+export type AccountRole = 'admin' | 'professional';
 
 export interface AuthenticatedUser {
     token: string;

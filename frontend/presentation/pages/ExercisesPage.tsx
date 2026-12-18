@@ -16,6 +16,7 @@ import type { ClinicalRecord, ExerciseCatalogItem, ExercisePlan } from '../../in
 import type { Patient, PatientHistory } from '../../domain/models/management';
 import { sanitizeDigits, validateIntRange, validateTextBounds } from '../../domain/models/validation';
 import { CollapsibleCard } from '../components/CollapsibleCard';
+import { SearchableSelect } from '../components/SearchableSelect';
 
 type Props = { readOnly?: boolean };
 type PlanDraft = { frequency: string; sets: string; repetitions: string; durationMinutes: string; notes: string };
@@ -487,21 +488,23 @@ export const ExercisesPage: FC<Props> = ({ readOnly = false }) => {
                     )}
 
                     <div className="grid gap-4 sm:grid-cols-3">
-                        <label className="min-w-0 text-sm font-semibold text-slate-700">Paciente *
-                            <select
-                                required
-                                value={patientId}
-                                disabled={Boolean(editingPlanId)}
-                                onChange={(event) => {
-                                    setPatientId(event.target.value);
-                                    setExerciseId('');
-                                }}
-                                className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-70`}
-                            >
-                                <option value="">Selecciona un paciente</option>
-                                {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.fullName}</option>)}
-                            </select>
-                        </label>
+                        <SearchableSelect
+                            label="Paciente *"
+                            value={patientId}
+                            disabled={Boolean(editingPlanId)}
+                            options={patients.map((patient) => ({
+                                value: patient.id,
+                                label: `${patient.fullName} · ${patient.document}`,
+                                searchText: `${patient.fullName} ${patient.document}`,
+                            }))}
+                            placeholder="Selecciona un paciente"
+                            searchPlaceholder="Escribe nombre o documento…"
+                            required
+                            onChange={(val) => {
+                                setPatientId(val);
+                                setExerciseId('');
+                            }}
+                        />
                         <label className="min-w-0 text-sm font-semibold text-slate-700">Filtrar por categoría (opcional)
                             <select
                                 value={planCategoryFilter}

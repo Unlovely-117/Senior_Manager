@@ -244,7 +244,6 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                         <label className="space-y-1.5 text-xs font-semibold text-gray-600">Rol *
                             <select className={inputClass} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value as AccountRole })}>
                                 <option value="professional">Profesional</option>
-                                <option value="caregiver">Cuidador</option>
                                 <option value="admin">Administrador</option>
                             </select>
                         </label>
@@ -268,7 +267,6 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                             <option value="all">Todos los roles</option>
                             <option value="admin">Administradores</option>
                             <option value="professional">Profesionales</option>
-                            <option value="caregiver">Cuidadores</option>
                         </select>
                     </label>
                 </div>
@@ -285,7 +283,7 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                                             <div className="min-w-0">
                                                 <p className="font-semibold text-gray-900">{user.name}{isCurrentUser && <span className="ml-2 text-xs font-medium text-[#0d7377]">Tú</span>}</p>
                                                 <p className="truncate text-xs text-gray-500">{user.email}</p>
-                                                <p className="mt-1 text-xs text-gray-600">{user.role === 'admin' ? 'Administrador' : user.role === 'caregiver' ? 'Cuidador' : 'Profesional'}</p>
+                                                <p className="mt-1 text-xs text-gray-600">{user.role === 'admin' ? 'Administrador' : 'Profesional'}</p>
                                             </div>
                                             <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${user.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
                                                 {user.active ? 'Activo' : 'Inactivo'}
@@ -326,7 +324,7 @@ export const UsersPage: FC<UsersPageProps> = ({ currentUserEmail }) => {
                                                     <p className="font-semibold text-gray-900">{user.name}{isCurrentUser && <span className="ml-2 text-xs font-medium text-[#0d7377]">Tú</span>}</p>
                                                     <p className="mt-1 text-xs text-gray-500">{user.email}</p>
                                                 </td>
-                                                <td className="px-5 py-4 text-gray-700">{user.role === 'admin' ? 'Administrador' : user.role === 'caregiver' ? 'Cuidador' : 'Profesional'}</td>
+                                                <td className="px-5 py-4 text-gray-700">{user.role === 'admin' ? 'Administrador' : 'Profesional'}</td>
                                                 <td className="px-5 py-4">
                                                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${user.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
                                                         {user.active ? 'Activo' : 'Inactivo'}

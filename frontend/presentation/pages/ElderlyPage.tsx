@@ -11,7 +11,6 @@ import {
     listDiseaseCatalog,
     listExerciseFollowUps,
     listExercisePlans,
-    listMedications,
     listMyPermissions,
     listPatientHistory,
     listPatients,
@@ -27,7 +26,6 @@ import type {
     ClinicalSession,
     DiseaseCatalogItem,
     ExercisePlan,
-    MedicationRecord,
     VitalSignRecord,
 } from '../../infrastructure/managementApi';
 import type { Patient, PatientHistory, RolePermission } from '../../domain/models/management';
@@ -108,7 +106,6 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
     const [patientAppointments, setPatientAppointments] = useState<ClinicalRecord[]>([]);
     const [patientFollowUps, setPatientFollowUps] = useState<ClinicalRecord[]>([]);
     const [patientVitals, setPatientVitals] = useState<VitalSignRecord[]>([]);
-    const [patientMeds, setPatientMeds] = useState<MedicationRecord[]>([]);
     const [patientLogs, setPatientLogs] = useState<CareShiftLog[]>([]);
     const [patientSessions, setPatientSessions] = useState<ClinicalSession[]>([]);
     const [evolutionLoading, setEvolutionLoading] = useState(false);
@@ -219,7 +216,6 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
             setPatientAppointments([]);
             setPatientFollowUps([]);
             setPatientVitals([]);
-            setPatientMeds([]);
             setPatientLogs([]);
             setPatientSessions([]);
             setEvolutionLoading(false);
@@ -232,11 +228,10 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
             listAppointments(),
             listExerciseFollowUps(),
             listVitalSigns(),
-            listMedications(),
             listCareLogs(),
             listClinicalSessions(),
         ])
-            .then(([plansResult, appointmentsResult, followUpsResult, vitalsResult, medsResult, logsResult, sessionsResult]) => {
+            .then(([plansResult, appointmentsResult, followUpsResult, vitalsResult, logsResult, sessionsResult]) => {
                 if (!active) return;
                 setPatientRoutines(
                     plansResult.status === 'fulfilled'
@@ -256,11 +251,6 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
                 setPatientVitals(
                     vitalsResult.status === 'fulfilled'
                         ? vitalsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientMeds(
-                    medsResult.status === 'fulfilled'
-                        ? medsResult.value.filter((item) => item.patientId === selected.id)
                         : [],
                 );
                 setPatientLogs(
@@ -368,6 +358,10 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         }
         if (historyDate < '1900-01-01' || historyDate > new Date().toISOString().slice(0, 10)) {
             setHistoryError('La fecha del antecedente debe estar entre 1900-01-01 y hoy.');
+            return;
+        }
+        if (selected.birthDate && historyDate < selected.birthDate) {
+            setHistoryError(`No se puede registrar un antecedente antes de la fecha de nacimiento del paciente (${selected.birthDate}).`);
             return;
         }
         setSaving(true);
@@ -688,7 +682,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
                                     </label>
                                     <label className="block space-y-1 text-xs font-semibold text-gray-700">
                                         Fecha *
-                                        <input required type="date" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} className="w-full rounded-lg border p-2 text-sm font-normal" />
+                                        <input required type="date" min={selected.birthDate ?? '1900-01-01'} max={new Date().toISOString().slice(0, 10)} value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} className="w-full rounded-lg border p-2 text-sm font-normal" />
                                     </label>
                                     <div className="flex gap-2">
                                         <button disabled={saving} className="rounded-lg bg-[#0d7377] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{editingHistoryId ? 'Guardar cambios' : 'Guardar antecedente'}</button>
@@ -714,17 +708,11 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
 
                                     <div className="print-break-inside-avoid rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
                                         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resumen de cuidado diario</h4>
-                                        <div className="grid gap-2 text-xs sm:grid-cols-3">
+                                        <div className="grid gap-2 text-xs sm:grid-cols-2">
                                             <div className="rounded-xl border border-slate-200 bg-white p-2.5">
                                                 <p className="font-semibold text-[#102a36]">Últimos signos vitales ({patientVitals.length})</p>
                                                 {patientVitals[0] ? (
                                                     <p className="mt-1 text-slate-600">PA {patientVitals[0].systolic}/{patientVitals[0].diastolic} · FC {patientVitals[0].heartRate} · SpO2 {patientVitals[0].spo2}%</p>
-                                                ) : <p className="mt-1 text-slate-400">Sin registros</p>}
-                                            </div>
-                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
-                                                <p className="font-semibold text-[#102a36]">Medicamentos ({patientMeds.length})</p>
-                                                {patientMeds[0] ? (
-                                                    <p className="mt-1 text-slate-600">{patientMeds[0].medication} ({patientMeds[0].dose}) · {patientMeds[0].status}</p>
                                                 ) : <p className="mt-1 text-slate-400">Sin registros</p>}
                                             </div>
                                             <div className="rounded-xl border border-slate-200 bg-white p-2.5">

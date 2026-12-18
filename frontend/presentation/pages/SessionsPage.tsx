@@ -13,6 +13,7 @@ import type { Patient, Professional, RolePermission } from '../../domain/models/
 import { sanitizeDigits, validateIntRange, validateTextBounds } from '../../domain/models/validation';
 import type { ClinicalRecord, ClinicalSession, ExercisePlan } from '../../infrastructure/managementApi';
 import { CollapsibleCard } from '../components/CollapsibleCard';
+import { SearchableSelect } from '../components/SearchableSelect';
 
 const formatDateTime = (value: string | null): string => {
     if (!value) return '—';
@@ -24,6 +25,13 @@ const minDateTimeLocal = (): string => {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T07:00`;
+};
+
+const maxDateTimeLocal = (): string => {
+    const limit = new Date();
+    limit.setMonth(limit.getMonth() + 4);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}T20:00`;
 };
 
 export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
@@ -88,14 +96,6 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         void loadData();
     }, [isAdmin]);
 
-    const filteredPatients = useMemo(() => {
-        const term = patientSearch.trim().toLowerCase();
-        if (!term) return patients;
-        return patients.filter((p) =>
-            p.fullName.toLowerCase().includes(term) || p.document.toLowerCase().includes(term),
-        );
-    }, [patients, patientSearch]);
-
     const filteredSessions = useMemo(() => {
         const term = patientSearch.trim().toLowerCase();
         return sessions.filter((s) => {
@@ -119,6 +119,13 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         }
         if (!scheduledDate) {
             setError('Indica la fecha y hora programada.');
+            return;
+        }
+        const parsed = new Date(scheduledDate);
+        const maxFuture = new Date();
+        maxFuture.setMonth(maxFuture.getMonth() + 4);
+        if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > maxFuture.getTime()) {
+            setError('Las sesiones clínicas solo se pueden programar hasta con 4 meses de anticipación.');
             return;
         }
         const obsErr = validateTextBounds(observations, 'Las observaciones iniciales', 3, 1000);
@@ -222,36 +229,46 @@ export const SessionsPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             {canCreate && (
                 <CollapsibleCard
                     title="Programar nueva sesión clínica"
-                    subtitle="Horario permitido: 07:00 a 20:00. Campos con * son obligatorios."
+                    subtitle="Horario permitido: 07:00 a 20:00 (máximo 4 meses en el futuro). Campos con * son obligatorios."
                     defaultOpen={false}
                 >
                 <form onSubmit={handleCreate}>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <label className="space-y-1 text-xs font-semibold text-slate-700">
-                            Adulto mayor *
-                            <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal">
-                                <option value="">Selecciona paciente…</option>
-                                {filteredPatients.map((p) => (
-                                    <option key={p.id} value={p.id}>{p.fullName} · {p.document}</option>
-                                ))}
-                            </select>
-                        </label>
+                        <SearchableSelect
+                            label="Adulto mayor *"
+                            value={patientId}
+                            options={patients.map((p) => ({
+                                value: p.id,
+                                label: `${p.fullName} · ${p.document}`,
+                                searchText: `${p.fullName} ${p.document}`,
+                            }))}
+                            placeholder="Selecciona paciente…"
+                            searchPlaceholder="Escribe nombre o documento del paciente…"
+                            required
+                            onChange={setPatientId}
+                        />
                         {isAdmin && (
-                            <label className="space-y-1 text-xs font-semibold text-slate-700">
-                                Profesional *
-                                <select value={professionalId} onChange={(e) => setProfessionalId(e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal">
-                                    <option value="">Selecciona profesional…</option>
-                                    {professionals.map((pr) => (
-                                        <option key={pr.id} value={pr.id ?? ''}>{pr.name} · {pr.specialty || 'Sin especialidad'}</option>
-                                    ))}
-                                </select>
-                            </label>
+                            <SearchableSelect
+                                label="Profesional *"
+                                value={professionalId}
+                                options={professionals.map((pr) => ({
+                                    value: pr.id ?? '',
+                                    label: `${pr.name} · ${pr.specialty || 'Sin especialidad'}`,
+                                    searchText: `${pr.name} ${pr.specialty ?? ''}`,
+                                }))}
+                                placeholder="Selecciona profesional…"
+                                searchPlaceholder="Escribe nombre o especialidad…"
+                                required
+                                onChange={setProfessionalId}
+                            />
                         )}
                         <label className="space-y-1 text-xs font-semibold text-slate-700">
                             Fecha y hora programada *
                             <input
                                 type="datetime-local"
                                 value={scheduledDate}
+                                min={minDateTimeLocal()}
+                                max={maxDateTimeLocal()}
                                 onChange={(e) => setScheduledDate(e.target.value)}
                                 required
                                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal"

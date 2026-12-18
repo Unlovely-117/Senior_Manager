@@ -28,7 +28,7 @@ import shared.security.PasswordHasher;
 public final class ContainerBootstrap {
     private static final String DEFAULT_MIGRATIONS_DIR = "/app/migrations";
     private static final String DEFAULT_MATRIX_PATH = "/app/config/permission-matrix-approved.csv";
-    private static final String DEFAULT_APPROVED_SHA256 = "E516540B446CE301D659BB242205AD4D8BCE58EC0271D1D07C6425854AC80010";
+    private static final String DEFAULT_APPROVED_SHA256 = "B9C7711D2C8028AD8981992F7002D23F876DD3904D37386F1918D6656096ECE0";
     private static final int MAX_DB_ATTEMPTS = 30;
     private static final long DB_RETRY_DELAY_MS = 2000L;
     private static final int MIN_ADMIN_PASSWORD_LENGTH = 12;

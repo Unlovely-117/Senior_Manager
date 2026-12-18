@@ -72,7 +72,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     <div
                         id="workspace-nav"
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`${mobileMenuOpen ? 'block' : 'hidden'} md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-hidden`}
+                        className={`${mobileMenuOpen ? 'block max-h-[60vh] overflow-y-auto' : 'hidden'} md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto sidebar-scroll`}
                     >
                         {menu}
                     </div>
