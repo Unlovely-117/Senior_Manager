@@ -22,6 +22,7 @@ import {
     validateTextBounds,
 } from '../../domain/models/validation';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
 
 type ProfessionalForm = {
     name: string;
@@ -354,16 +355,14 @@ export const ProfessionalsPage: FC = () => {
                 </div>
             )}
 
-            {isFormOpen && (
-                <form noValidate onSubmit={saveProfessional} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-bold uppercase tracking-wider text-[#0d7377]">Directorio</p>
-                            <h2 className="mt-1 text-lg font-bold text-[#102a36]">{editingDocument === null ? 'Completar ficha profesional' : 'Editar ficha profesional'}</h2>
-                            <p className="mt-1 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
-                        </div>
-                        <button type="button" onClick={() => setIsFormOpen(false)} className="rounded-lg px-3 py-2 text-sm text-gray-500 hover:bg-gray-100">Cancelar</button>
-                    </div>
+            <Modal
+                open={isFormOpen}
+                title={editingDocument === null ? 'Completar ficha profesional' : 'Editar ficha profesional'}
+                subtitle="Los campos marcados con * son obligatorios."
+                size="lg"
+                onClose={() => setIsFormOpen(false)}
+            >
+                <form noValidate onSubmit={saveProfessional}>
                     {formError && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
                     {editingDocument === null ? (
                         <div className="mb-4">
@@ -434,11 +433,14 @@ export const ProfessionalsPage: FC = () => {
                         <textarea maxLength={2000} rows={3} className={inputClass} value={draft.biography} onChange={(event) => setDraft({ ...draft, biography: event.target.value })} />
                     </label>
                     <p className="mt-3 text-xs text-gray-500">La cuenta y el rol se administran en Usuarios y roles. Esta ficha guarda únicamente los datos profesionales complementarios.</p>
-                    <button type="submit" disabled={isSaving || (editingDocument === null && !selectedAccountEmail)} className="mt-5 rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60">
-                        {isSaving ? 'Guardando…' : editingDocument === null ? 'Guardar ficha' : 'Guardar cambios'}
-                    </button>
+                    <div className="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" onClick={() => setIsFormOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="submit" disabled={isSaving || (editingDocument === null && !selectedAccountEmail)} className="rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60">
+                            {isSaving ? 'Guardando…' : editingDocument === null ? 'Guardar ficha' : 'Guardar cambios'}
+                        </button>
+                    </div>
                 </form>
-            )}
+            </Modal>
 
             <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                 <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row">

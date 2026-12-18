@@ -32,9 +32,11 @@ import type { Patient, PatientHistory, RolePermission } from '../../domain/model
 import { sanitizeDigits, sanitizeLettersOnly, validateTextBounds } from '../../domain/models/validation';
 import { EvolutionCharts } from '../components/EvolutionCharts';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
 
-type Props = { isAdmin?: boolean; isCaregiver?: boolean };
+type Props = { isAdmin?: boolean };
 type PatientForm = Omit<Patient, 'id' | 'active'>;
+type ModalTab = 'datos' | 'antecedentes' | 'evolucion';
 
 const DOCUMENT_REGEX = /^\d{6,10}$/;
 const PHONE_REGEX = /^\d{7,10}$/;
@@ -51,13 +53,13 @@ function formatBirthDate(value: string | null): string {
 
 function validatePatientForm(value: PatientForm): string | null {
     if (!value.fullName || !value.document || !value.birthDate || !value.phone) {
-        return 'Todos los campos obligatorios (nombre completo, documento, fecha de nacimiento y teléfono) deben completarse.';
+        return 'Completa todos los campos obligatorios (*): nombre completo, documento, fecha de nacimiento y teléfono.';
     }
     if (value.fullName.length < 3 || value.fullName.length > 120) {
         return 'El nombre completo debe tener entre 3 y 120 caracteres.';
     }
     if (!DOCUMENT_REGEX.test(value.document)) {
-        return 'El documento de identidad (cédula) debe contener solo números entre 6 y 10 dígitos.';
+        return 'El documento de identidad debe contener solo números entre 6 y 10 dígitos.';
     }
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.birthDate);
     if (!match) {
@@ -78,7 +80,7 @@ function validatePatientForm(value: PatientForm): string | null {
     const minSeniorBirth = new Date(today.getFullYear() - 60, today.getMonth(), today.getDate());
     const maxAgeBirth = new Date(today.getFullYear() - 120, today.getMonth(), today.getDate());
     if (birth > minSeniorBirth) {
-        return 'La fecha de nacimiento no es válida: el paciente debe ser un adulto mayor (entre 60 y 120 años) y no puede ser una fecha futura.';
+        return 'La fecha de nacimiento no es válida: el paciente debe ser un adulto mayor (entre 60 y 120 años).';
     }
     if (birth < maxAgeBirth) {
         return 'La fecha de nacimiento excede el rango máximo permitido (120 años).';
@@ -89,12 +91,21 @@ function validatePatientForm(value: PatientForm): string | null {
     return null;
 }
 
-export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false }) => {
+const inputClass = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none transition focus:border-teal-500 focus:bg-white';
+
+export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
     const [patients, setPatients] = useState<Patient[]>([]);
     const [search, setSearch] = useState('');
     const [myPermissions, setMyPermissions] = useState<RolePermission[] | null>(null);
     const [showHistorical, setShowHistorical] = useState(false);
+
     const [selected, setSelected] = useState<Patient | null>(null);
+    const [modalTab, setModalTab] = useState<ModalTab>('datos');
+    const [editing, setEditing] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [form, setForm] = useState<PatientForm>(emptyPatient);
+    const [formError, setFormError] = useState('');
+
     const [history, setHistory] = useState<PatientHistory[]>([]);
     const [diseaseCatalog, setDiseaseCatalog] = useState<DiseaseCatalogItem[]>([]);
     const [showNewDiseaseForm, setShowNewDiseaseForm] = useState(false);
@@ -102,6 +113,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
     const [newDiseaseCategory, setNewDiseaseCategory] = useState('Cardiovascular');
     const [newDiseaseDescription, setNewDiseaseDescription] = useState('');
     const [newDiseaseRestrictions, setNewDiseaseRestrictions] = useState('');
+
     const [patientRoutines, setPatientRoutines] = useState<ExercisePlan[]>([]);
     const [patientAppointments, setPatientAppointments] = useState<ClinicalRecord[]>([]);
     const [patientFollowUps, setPatientFollowUps] = useState<ClinicalRecord[]>([]);
@@ -109,8 +121,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
     const [patientLogs, setPatientLogs] = useState<CareShiftLog[]>([]);
     const [patientSessions, setPatientSessions] = useState<ClinicalSession[]>([]);
     const [evolutionLoading, setEvolutionLoading] = useState(false);
-    const [form, setForm] = useState<PatientForm>(emptyPatient);
-    const [editing, setEditing] = useState(false);
+
     const [loading, setLoading] = useState(true);
     const [historyLoading, setHistoryLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -140,12 +151,12 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         () => new Map((myPermissions ?? []).map((item) => [`${item.module}/${item.operation}`, item.allowed])),
         [myPermissions],
     );
-    const canCreatePatient = isAdmin || (!isCaregiver && (permMap.get('PACIENTES/CREATE') ?? true));
-    const canUpdatePatient = isAdmin || (!isCaregiver && (permMap.get('PACIENTES/UPDATE') ?? true));
-    const canReadHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/READ') ?? true));
-    const canCreateHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/CREATE') ?? true));
-    const canUpdateHistory = isAdmin || (!isCaregiver && (permMap.get('ANTECEDENTES/UPDATE') ?? false));
-    const canCreateDisease = isAdmin || (!isCaregiver && (permMap.get('ENFERMEDADES/CREATE') ?? true));
+    const canCreatePatient = isAdmin || (permMap.get('PACIENTES/CREATE') ?? true);
+    const canUpdatePatient = isAdmin || (permMap.get('PACIENTES/UPDATE') ?? true);
+    const canReadHistory = isAdmin || (permMap.get('ANTECEDENTES/READ') ?? true);
+    const canCreateHistory = isAdmin || (permMap.get('ANTECEDENTES/CREATE') ?? true);
+    const canUpdateHistory = isAdmin || (permMap.get('ANTECEDENTES/UPDATE') ?? false);
+    const canCreateDisease = isAdmin || (permMap.get('ENFERMEDADES/CREATE') ?? true);
 
     const filteredPatients = useMemo(() => {
         const term = search.trim().toLowerCase();
@@ -233,84 +244,24 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         ])
             .then(([plansResult, appointmentsResult, followUpsResult, vitalsResult, logsResult, sessionsResult]) => {
                 if (!active) return;
-                setPatientRoutines(
-                    plansResult.status === 'fulfilled'
-                        ? plansResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientAppointments(
-                    appointmentsResult.status === 'fulfilled'
-                        ? appointmentsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientFollowUps(
-                    followUpsResult.status === 'fulfilled'
-                        ? followUpsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientVitals(
-                    vitalsResult.status === 'fulfilled'
-                        ? vitalsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientLogs(
-                    logsResult.status === 'fulfilled'
-                        ? logsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
-                setPatientSessions(
-                    sessionsResult.status === 'fulfilled'
-                        ? sessionsResult.value.filter((item) => item.patientId === selected.id)
-                        : [],
-                );
+                setPatientRoutines(plansResult.status === 'fulfilled' ? plansResult.value.filter((item) => item.patientId === selected.id) : []);
+                setPatientAppointments(appointmentsResult.status === 'fulfilled' ? appointmentsResult.value.filter((item) => item.patientId === selected.id) : []);
+                setPatientFollowUps(followUpsResult.status === 'fulfilled' ? followUpsResult.value.filter((item) => item.patientId === selected.id) : []);
+                setPatientVitals(vitalsResult.status === 'fulfilled' ? vitalsResult.value.filter((item) => item.patientId === selected.id) : []);
+                setPatientLogs(logsResult.status === 'fulfilled' ? logsResult.value.filter((item) => item.patientId === selected.id) : []);
+                setPatientSessions(sessionsResult.status === 'fulfilled' ? sessionsResult.value.filter((item) => item.patientId === selected.id) : []);
             })
-            .finally(() => {
-                if (active) setEvolutionLoading(false);
-            });
+            .finally(() => { if (active) setEvolutionLoading(false); });
         return () => { active = false; };
     }, [selected?.id]);
 
-    const submitPatient = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setError('');
-        setNotice('');
-        const data = new FormData(event.currentTarget);
-        const value: PatientForm = {
-            fullName: String(data.get('fullName') ?? '').trim(),
-            document: String(data.get('document') ?? '').trim(),
-            birthDate: String(data.get('birthDate') ?? '').trim() || null,
-            phone: String(data.get('phone') ?? '').trim() || null,
-            address: String(data.get('address') ?? '').trim() || null,
-            observations: String(data.get('observations') ?? '').trim() || null,
-        };
-        const validationError = validatePatientForm(value);
-        if (validationError) {
-            setError(validationError);
-            return;
-        }
-        setSaving(true);
-        try {
-            if (editing && selected) {
-                await updatePatient(selected.id, value);
-                setNotice('Paciente actualizado.');
-            } else {
-                await createPatient(value);
-                setNotice('Paciente registrado.');
-            }
-            setForm(emptyPatient);
-            setEditing(false);
-            setSelected(null);
-            await reload();
-        } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'No fue posible guardar el paciente.');
-        } finally { setSaving(false); }
-    };
-
-    const beginEdit = (patient: Patient) => {
+    const openPatientModal = (patient: Patient, initialTab: ModalTab = 'datos', startEditing = false) => {
         setSelected(patient);
-        setEditing(true);
+        setModalTab(initialTab);
+        setFormError('');
         setError('');
         setNotice('');
+        setEditing(startEditing);
         setForm({
             fullName: patient.fullName,
             document: patient.document,
@@ -321,14 +272,74 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         });
     };
 
+    const closePatientModal = () => {
+        setSelected(null);
+        setEditing(false);
+        setFormError('');
+        setShowNewDiseaseForm(false);
+    };
+
+    const openCreateModal = () => {
+        setForm(emptyPatient);
+        setFormError('');
+        setError('');
+        setNotice('');
+        setIsCreateModalOpen(true);
+    };
+
+    const submitPatient = async (event: FormEvent<HTMLFormElement>, mode: 'create' | 'edit') => {
+        event.preventDefault();
+        setFormError('');
+        setNotice('');
+        const value: PatientForm = {
+            fullName: form.fullName.trim(),
+            document: form.document.trim(),
+            birthDate: form.birthDate?.trim() || null,
+            phone: form.phone?.trim() || null,
+            address: form.address?.trim() || null,
+            observations: form.observations?.trim() || null,
+        };
+        const validationError = validatePatientForm(value);
+        if (validationError) {
+            setFormError(validationError);
+            return;
+        }
+        setSaving(true);
+        try {
+            if (mode === 'edit' && selected) {
+                const updated = await updatePatient(selected.id, value);
+                setSelected(updated);
+                setEditing(false);
+                setNotice('Ficha del paciente actualizada correctamente.');
+            } else {
+                await createPatient(value);
+                setIsCreateModalOpen(false);
+                setForm(emptyPatient);
+                setNotice('Paciente registrado correctamente.');
+            }
+            await reload();
+        } catch (cause) {
+            setFormError(cause instanceof Error ? cause.message : 'No fue posible guardar el paciente.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const deactivate = async (patient: Patient, confirmed = false) => {
         if (!confirmed) {
             setPendingPatientAction({ patient, action: 'deactivate' });
             return;
         }
-        setError(''); setNotice('');
-        try { await deactivatePatient(patient.id); setNotice('Paciente desactivado; sus antecedentes se conservaron y sus citas pendientes fueron canceladas.'); await reload(); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : 'No fue posible desactivar el paciente.'); }
+        setError('');
+        setNotice('');
+        try {
+            await deactivatePatient(patient.id);
+            setNotice('Paciente desactivado; sus antecedentes se conservaron y sus citas pendientes fueron canceladas.');
+            setSelected(null);
+            await reload();
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'No fue posible desactivar el paciente.');
+        }
     };
 
     const reactivate = async (patient: Patient, confirmed = false) => {
@@ -336,9 +347,16 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
             setPendingPatientAction({ patient, action: 'reactivate' });
             return;
         }
-        setError(''); setNotice('');
-        try { await reactivatePatient(patient.id); setNotice('Paciente reactivado correctamente.'); await reload(); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : 'No fue posible reactivar el paciente.'); }
+        setError('');
+        setNotice('');
+        try {
+            await reactivatePatient(patient.id);
+            setNotice('Paciente reactivado correctamente.');
+            setSelected(null);
+            await reload();
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'No fue posible reactivar el paciente.');
+        }
     };
 
     const submitHistory = async (event: FormEvent<HTMLFormElement>) => {
@@ -388,15 +406,6 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         }
     };
 
-    const beginEditHistory = (item: PatientHistory) => {
-        setEditingHistoryId(item.id);
-        setHistoryType(item.type);
-        setHistoryDescription(item.description);
-        setHistoryDate(item.date);
-        setHistoryError('');
-        setHistoryNotice('');
-    };
-
     const submitNewDisease = async () => {
         setHistoryError('');
         setHistoryNotice('');
@@ -426,296 +435,463 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
         }
     };
 
-    const showPatientForm = !isCaregiver && (editing ? canUpdatePatient : canCreatePatient);
+    const beginEditHistory = (item: PatientHistory) => {
+        setEditingHistoryId(item.id);
+        setHistoryType(item.type);
+        setHistoryDescription(item.description);
+        setHistoryDate(item.date);
+        setHistoryError('');
+        setHistoryNotice('');
+    };
+
+    const renderPatientFormFields = (mode: 'create' | 'edit') => (
+        <form noValidate onSubmit={(event) => void submitPatient(event, mode)} className="space-y-4">
+            <p className="text-xs text-slate-500">Los campos marcados con * son obligatorios.</p>
+            {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{formError}</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                    Nombres completos (3–120 letras) *
+                    <input
+                        name="fullName"
+                        required
+                        maxLength={120}
+                        placeholder="Nombres completos"
+                        value={form.fullName}
+                        onChange={(e) => setForm({ ...form, fullName: sanitizeLettersOnly(e.target.value, 120) })}
+                        className={inputClass}
+                    />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                    Documento de identidad (6–10 dígitos) *
+                    <input
+                        name="document"
+                        required
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="Solo números"
+                        value={form.document}
+                        onChange={(e) => setForm({ ...form, document: sanitizeDigits(e.target.value, 10) })}
+                        className={inputClass}
+                    />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                    Fecha de nacimiento *
+                    <input
+                        name="birthDate"
+                        required
+                        type="date"
+                        value={form.birthDate ?? ''}
+                        onChange={(e) => setForm({ ...form, birthDate: e.target.value || null })}
+                        className={inputClass}
+                    />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                    Teléfono (7–10 dígitos) *
+                    <input
+                        name="phone"
+                        required
+                        inputMode="tel"
+                        maxLength={10}
+                        placeholder="Solo números"
+                        value={form.phone ?? ''}
+                        onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) || null })}
+                        className={inputClass}
+                    />
+                </label>
+            </div>
+            <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                Dirección (opcional)
+                <input
+                    name="address"
+                    placeholder="Dirección de residencia"
+                    value={form.address ?? ''}
+                    onChange={(e) => setForm({ ...form, address: e.target.value || null })}
+                    className={inputClass}
+                />
+            </label>
+            <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                Observaciones (opcional)
+                <textarea
+                    name="observations"
+                    rows={3}
+                    placeholder="Notas generales relevantes"
+                    value={form.observations ?? ''}
+                    onChange={(e) => setForm({ ...form, observations: e.target.value || null })}
+                    className={inputClass}
+                />
+            </label>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                    type="button"
+                    onClick={() => mode === 'create' ? setIsCreateModalOpen(false) : setEditing(false)}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                    Cancelar
+                </button>
+                <button
+                    type="submit"
+                    disabled={saving}
+                    className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+                >
+                    {saving ? 'Guardando…' : mode === 'edit' ? 'Guardar cambios' : 'Registrar paciente'}
+                </button>
+            </div>
+        </form>
+    );
+
     const showHistoryForm = Boolean(selected?.active && canReadHistory && (editingHistoryId ? canUpdateHistory : canCreateHistory));
 
     return (
         <section className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
-            <header className="no-print flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0d7377]">{isAdmin ? 'Administración' : isCaregiver ? 'Cuidado diario' : 'Atención profesional'}</p>
-                    <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#102a36]">Adultos mayores</h1>
-                    <p className="mt-1 text-sm text-gray-500">Registros conectados a la API de pacientes.</p>
-                    {!isCaregiver && (
-                        <button type="button" className="mt-3 rounded-lg border px-3 py-2 text-sm" onClick={() => setShowHistorical((value) => !value)}>
-                            {showHistorical ? 'Volver a pacientes activos' : 'Consultar historico de pacientes inactivos'}
+                    <h1 className="text-2xl font-bold tracking-tight text-[#102a36] sm:text-3xl">Adultos mayores</h1>
+                    <p className="mt-1 text-sm text-slate-500">Haz clic en un paciente para abrir su ficha completa en una ventana dedicada.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => setShowHistorical((value) => !value)}
+                        className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                        {showHistorical ? 'Ver activos' : 'Ver inactivos'}
+                    </button>
+                    {canCreatePatient && !showHistorical && (
+                        <button
+                            type="button"
+                            onClick={openCreateModal}
+                            className="rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+                        >
+                            + Registrar paciente
                         </button>
                     )}
                 </div>
-                <label className="w-full sm:w-80">
+            </header>
+
+            <div className="no-print rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+                <label className="block">
                     <span className="sr-only">Buscar paciente</span>
                     <input
                         type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Buscar paciente por nombre o cédula…"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-teal-500"
+                        className={inputClass}
                     />
                 </label>
-            </header>
+            </div>
 
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
-            {notice && <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">{notice}</div>}
-            {loading && <p role="status" className="text-sm text-gray-600">Cargando pacientes…</p>}
+            {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div>}
+            {loading && <p role="status" className="text-sm text-slate-500">Cargando pacientes…</p>}
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-                <div className="no-print space-y-3">
-                    {!loading && filteredPatients.length === 0 && !error && <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">{showHistorical ? 'No hay pacientes inactivos autorizados para consultar.' : 'No se encontraron pacientes con ese criterio.'}</p>}
+            {!loading && filteredPatients.length === 0 && !error ? (
+                <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    {showHistorical ? 'No hay pacientes inactivos autorizados para consultar.' : 'No se encontraron pacientes con ese criterio.'}
+                </p>
+            ) : (
+                <div className="no-print grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {filteredPatients.map((patient) => (
-                        <article key={patient.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
-                            <button type="button" className="text-left" onClick={() => { setSelected(patient); setEditing(false); }}>
-                                <span className="block font-semibold text-gray-900">{patient.fullName}</span>
-                                <span className="text-sm text-gray-500">Documento: {patient.document} · {patient.active ? 'Activo' : 'Inactivo'}</span>
-                            </button>
-                            <div className="flex flex-wrap gap-2">
-                                <button type="button" className="rounded-lg border px-3 py-2 text-sm font-medium text-[#0d7377] hover:bg-teal-50" onClick={() => { setSelected(patient); setEditing(false); }}>Abrir ficha</button>
-                                {patient.active && canUpdatePatient && <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => beginEdit(patient)}>Editar</button>}
-                                {isAdmin && patient.active && <button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50" onClick={() => void deactivate(patient)}>Desactivar</button>}
-                                {isAdmin && !patient.active && <button type="button" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100" onClick={() => void reactivate(patient)}>Reactivar</button>}
+                        <article
+                            key={patient.id}
+                            className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-300 hover:shadow-md"
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-start justify-between gap-2">
+                                    <h2 className="text-base font-bold text-[#102a36]">{patient.fullName}</h2>
+                                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${patient.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                                        {patient.active ? 'Activo' : 'Inactivo'}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-500">Cédula: <span className="font-medium text-slate-700">{patient.document}</span></p>
+                                <p className="text-xs text-slate-500">Teléfono: <span className="font-medium text-slate-700">{patient.phone || 'No registrado'}</span></p>
+                                <p className="text-xs text-slate-500">Nacimiento: <span className="font-medium text-slate-700">{formatBirthDate(patient.birthDate)}</span></p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                                <button
+                                    type="button"
+                                    onClick={() => openPatientModal(patient, 'datos', false)}
+                                    className="flex-1 rounded-xl bg-teal-50 px-3 py-2 text-xs font-semibold text-[#0d7377] transition hover:bg-teal-100"
+                                >
+                                    Abrir ficha
+                                </button>
+                                {patient.active && canUpdatePatient && (
+                                    <button
+                                        type="button"
+                                        onClick={() => openPatientModal(patient, 'datos', true)}
+                                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                        Editar
+                                    </button>
+                                )}
+                                {isAdmin && patient.active && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void deactivate(patient)}
+                                        className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                                    >
+                                        Desactivar
+                                    </button>
+                                )}
+                                {isAdmin && !patient.active && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void reactivate(patient)}
+                                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                                    >
+                                        Reactivar
+                                    </button>
+                                )}
                             </div>
                         </article>
                     ))}
                 </div>
+            )}
 
-                <div className="space-y-6">
-                    {showPatientForm ? (
-                        <form noValidate onSubmit={(event) => void submitPatient(event)} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5">
-                            <div>
-                                <h2 className="text-lg font-semibold">{editing ? 'Actualizar paciente' : 'Registrar paciente'}</h2>
-                                <p className="mt-1 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
+            {/* Modal: Registrar nuevo paciente */}
+            <Modal
+                open={isCreateModalOpen}
+                title="Registrar nuevo paciente"
+                subtitle="Ingresa los datos personales básicos del adulto mayor."
+                size="lg"
+                onClose={() => setIsCreateModalOpen(false)}
+            >
+                {renderPatientFormFields('create')}
+            </Modal>
+
+            {/* Modal: Ficha del paciente (ver / editar / antecedentes / evolución) */}
+            <Modal
+                open={selected !== null}
+                title={selected?.fullName ?? 'Ficha del paciente'}
+                subtitle={selected ? `Cédula ${selected.document} · ${formatBirthDate(selected.birthDate)}` : undefined}
+                badge={selected ? (
+                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${selected.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                        {selected.active ? 'Activo' : 'Inactivo'}
+                    </span>
+                ) : undefined}
+                size="xl"
+                onClose={closePatientModal}
+            >
+                {selected && (
+                    <div className="space-y-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Secciones de la ficha">
+                                {([
+                                    ['datos', 'Datos y edición'],
+                                    ['antecedentes', `Antecedentes (${history.length})`],
+                                    ['evolucion', 'Evolución y gráficas'],
+                                ] as const).map(([key, label]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={modalTab === key}
+                                        onClick={() => setModalTab(key)}
+                                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                                            modalTab === key
+                                                ? 'bg-[#0d7377] text-white shadow-sm'
+                                                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
                             </div>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Nombres completos (3–120 letras) *
-                                <input name="fullName" required maxLength={120} placeholder="Nombres completos" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: sanitizeLettersOnly(e.target.value, 120) })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Documento de identidad (cédula, 6–10 dígitos) *
-                                <input name="document" required inputMode="numeric" maxLength={10} placeholder="Solo números (6 a 10 dígitos)" value={form.document} onChange={(e) => setForm({ ...form, document: sanitizeDigits(e.target.value, 10) })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Fecha de nacimiento *
-                                <input name="birthDate" required type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Teléfono (7–10 dígitos) *
-                                <input name="phone" required inputMode="tel" maxLength={10} placeholder="Solo números (7 a 10 dígitos)" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Dirección (opcional)
-                                <input name="address" placeholder="Dirección (opcional)" value={form.address ?? ''} onChange={(e) => setForm({ ...form, address: e.target.value || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                Observaciones (opcional)
-                                <textarea name="observations" placeholder="Observaciones (opcional)" value={form.observations ?? ''} onChange={(e) => setForm({ ...form, observations: e.target.value || null })} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                            </label>
-                            <div className="flex gap-2">
-                                <button disabled={saving} className="rounded-lg bg-[#0d7377] px-4 py-2 text-white disabled:opacity-50">{saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Registrar'}</button>
-                                {editing && <button type="button" className="rounded-lg border px-4 py-2" onClick={() => { setEditing(false); setForm(emptyPatient); }}>Cancelar</button>}
-                            </div>
-                        </form>
-                    ) : !isAdmin && !isCaregiver && !editing && (
-                        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                            El registro de nuevos pacientes está restringido para tu rol por la configuración de permisos.
+                            <button
+                                type="button"
+                                onClick={() => window.print()}
+                                className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-[#0d7377] transition hover:bg-teal-100"
+                            >
+                                Exportar reporte PDF
+                            </button>
                         </div>
-                    )}
 
-                    {selected && <section className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                        <header className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
-                            <div><p className="text-[11px] font-bold uppercase tracking-wider text-[#0d7377]">Ficha del paciente</p><h2 className="mt-1 text-xl font-bold text-[#102a36]">{selected.fullName}</h2></div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => window.print()}
-                                    className="no-print rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-[#0d7377] transition hover:bg-teal-100"
-                                >
-                                    Exportar reporte PDF
-                                </button>
-                                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${selected.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{selected.active ? 'Activo' : 'Inactivo'}</span>
-                            </div>
-                        </header>
-                        <section aria-labelledby="patient-data-heading">
-                            <h3 id="patient-data-heading" className="mb-3 text-sm font-semibold text-slate-800">Datos personales y contacto</h3>
-                            <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-                                <div><dt className="text-xs text-slate-500">Documento de identidad</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{selected.document || 'No registrado'}</dd></div>
-                                <div><dt className="text-xs text-slate-500">Fecha de nacimiento</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{formatBirthDate(selected.birthDate)}</dd></div>
-                                <div><dt className="text-xs text-slate-500">Telefono</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{selected.phone || 'No registrado'}</dd></div>
-                                <div><dt className="text-xs text-slate-500">Direccion</dt><dd className="mt-0.5 text-sm font-medium text-slate-800">{selected.address || 'No registrada'}</dd></div>
-                            </dl>
-                            <ConfirmDialog
-                open={pendingPatientAction !== null}
-                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
-                message={
-                    pendingPatientAction?.action === 'deactivate'
-                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
-                        : pendingPatientAction
-                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
-                            : ''
-                }
-                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
-                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
-                onCancel={() => setPendingPatientAction(null)}
-                onConfirm={() => {
-                    const action = pendingPatientAction;
-                    setPendingPatientAction(null);
-                    if (!action) return;
-                    if (action.action === 'deactivate') void deactivate(action.patient, true);
-                    else void reactivate(action.patient, true);
-                }}
-            />
-        </section>
-                        <section className="rounded-xl bg-slate-50 p-3" aria-labelledby="patient-observations-heading">
-                            <h3 id="patient-observations-heading" className="text-xs font-semibold text-slate-600">Observaciones generales</h3>
-                            <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-slate-700">{selected.observations || 'No hay observaciones registradas.'}</p>
-                            <ConfirmDialog
-                open={pendingPatientAction !== null}
-                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
-                message={
-                    pendingPatientAction?.action === 'deactivate'
-                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
-                        : pendingPatientAction
-                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
-                            : ''
-                }
-                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
-                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
-                onCancel={() => setPendingPatientAction(null)}
-                onConfirm={() => {
-                    const action = pendingPatientAction;
-                    setPendingPatientAction(null);
-                    if (!action) return;
-                    if (action.action === 'deactivate') void deactivate(action.patient, true);
-                    else void reactivate(action.patient, true);
-                }}
-            />
-        </section>
-                        <div className="space-y-3 border-t border-gray-100 pt-4">
-                            <div>
-                                <h3 className="text-sm font-semibold text-slate-800">Antecedentes clinicos</h3>
-                                <p className="mt-1 text-xs text-gray-500">Eventos y antecedentes registrados para este paciente.</p>
-                            </div>
-                            {historyError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{historyError}</div>}
-                            {historyNotice && <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{historyNotice}</div>}
-                            {historyLoading && <p role="status" className="text-sm text-gray-600">Cargando antecedentes…</p>}
-                            {!historyLoading && !historyError && canReadHistory && history.length === 0 && <p className="text-sm text-gray-600">No hay antecedentes registrados.</p>}
-                            {!historyLoading && !historyError && canReadHistory && history.length > 0 && (
-                                <ul className="space-y-3">
-                                    {history.map((item) => (
-                                        <li key={item.id} className="flex items-start justify-between gap-3 rounded-lg bg-gray-50 p-3">
+                        {modalTab === 'datos' && (
+                            editing && selected.active && canUpdatePatient ? (
+                                renderPatientFormFields('edit')
+                            ) : (
+                                <div className="space-y-5">
+                                    <dl className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2">
+                                        <div><dt className="text-xs text-slate-500">Nombre completo</dt><dd className="mt-0.5 text-sm font-semibold text-[#102a36]">{selected.fullName}</dd></div>
+                                        <div><dt className="text-xs text-slate-500">Documento de identidad</dt><dd className="mt-0.5 text-sm font-semibold text-[#102a36]">{selected.document || 'No registrado'}</dd></div>
+                                        <div><dt className="text-xs text-slate-500">Fecha de nacimiento</dt><dd className="mt-0.5 text-sm font-semibold text-[#102a36]">{formatBirthDate(selected.birthDate)}</dd></div>
+                                        <div><dt className="text-xs text-slate-500">Teléfono</dt><dd className="mt-0.5 text-sm font-semibold text-[#102a36]">{selected.phone || 'No registrado'}</dd></div>
+                                        <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Dirección</dt><dd className="mt-0.5 text-sm font-semibold text-[#102a36]">{selected.address || 'No registrada'}</dd></div>
+                                    </dl>
+                                    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                                        <h3 className="text-xs font-semibold text-slate-500">Observaciones generales</h3>
+                                        <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selected.observations || 'No hay observaciones registradas.'}</p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {selected.active && canUpdatePatient && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setForm({
+                                                        fullName: selected.fullName,
+                                                        document: selected.document,
+                                                        birthDate: selected.birthDate,
+                                                        phone: selected.phone,
+                                                        address: selected.address,
+                                                        observations: selected.observations,
+                                                    });
+                                                    setFormError('');
+                                                    setEditing(true);
+                                                }}
+                                                className="rounded-xl bg-[#0d7377] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+                                            >
+                                                Editar ficha del paciente
+                                            </button>
+                                        )}
+                                        {isAdmin && selected.active && (
+                                            <button
+                                                type="button"
+                                                onClick={() => void deactivate(selected)}
+                                                className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50"
+                                            >
+                                                Desactivar paciente
+                                            </button>
+                                        )}
+                                        {isAdmin && !selected.active && (
+                                            <button
+                                                type="button"
+                                                onClick={() => void reactivate(selected)}
+                                                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                                            >
+                                                Reactivar paciente
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            )
+                        )}
+
+                        {modalTab === 'antecedentes' && (
+                            <div className="space-y-4">
+                                {historyError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{historyError}</div>}
+                                {historyNotice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{historyNotice}</div>}
+                                {historyLoading && <p role="status" className="text-sm text-slate-500">Cargando antecedentes…</p>}
+                                {!historyLoading && !historyError && canReadHistory && history.length === 0 && (
+                                    <p className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-500">No hay antecedentes registrados.</p>
+                                )}
+                                {!historyLoading && !historyError && canReadHistory && history.length > 0 && (
+                                    <ul className="space-y-2.5">
+                                        {history.map((item) => (
+                                            <li key={item.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-[#102a36]">{item.type} · <span className="font-normal text-slate-500">{item.date}</span></p>
+                                                    <p className="mt-1 text-sm text-slate-700">{item.description}</p>
+                                                </div>
+                                                {selected.active && canUpdateHistory && (
+                                                    <button
+                                                        type="button"
+                                                        className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                                        onClick={() => beginEditHistory(item)}
+                                                    >
+                                                        Editar
+                                                    </button>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                {showHistoryForm && (
+                                    <form noValidate onSubmit={(event) => void submitHistory(event)} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div>
-                                                <p className="font-medium">{item.type} · {item.date}</p>
-                                                <p className="text-sm text-gray-700">{item.description}</p>
+                                                <h4 className="text-sm font-bold text-[#102a36]">{editingHistoryId ? 'Actualizar antecedente' : 'Agregar antecedente'}</h4>
+                                                <p className="text-xs text-slate-500">Los campos marcados con * son obligatorios.</p>
                                             </div>
-                                            {selected.active && canUpdateHistory && (
-                                                <button type="button" className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white" onClick={() => beginEditHistory(item)}>
-                                                    Editar
+                                            {canCreateDisease && (
+                                                <button type="button" onClick={() => setShowNewDiseaseForm((v) => !v)} className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-[#0d7377]">
+                                                    {showNewDiseaseForm ? 'Cerrar nueva condición' : '+ Alimentar catálogo'}
                                                 </button>
                                             )}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                            {selected.active && canReadHistory && !canCreateHistory && !editingHistoryId && !historyError && (
-                                <p role="status" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                                    El registro de nuevos antecedentes está restringido por la configuración de permisos.
-                                </p>
-                            )}
-                            {showHistoryForm && (
-                                <form noValidate onSubmit={(event) => void submitHistory(event)} className="no-print space-y-3 border-t pt-4">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div>
-                                            <h4 className="font-medium">{editingHistoryId ? 'Actualizar antecedente' : 'Agregar antecedente'}</h4>
-                                            <p className="mt-0.5 text-xs text-gray-500">Los campos marcados con * son obligatorios.</p>
                                         </div>
-                                        {canCreateDisease && (
-                                            <button type="button" onClick={() => setShowNewDiseaseForm((v) => !v)} className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-[#0d7377]">
-                                                {showNewDiseaseForm ? 'Cerrar nueva condición' : '+ Alimentar catálogo'}
-                                            </button>
-                                        )}
-                                    </div>
-                                    {showNewDiseaseForm && (
-                                        <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-xs">
-                                            <p className="font-bold text-[#102a36]">Agregar enfermedad o condición al catálogo institucional</p>
-                                            <div className="grid gap-2 sm:grid-cols-2">
-                                                <input placeholder="Nombre (3–120 caracteres) *" value={newDiseaseName} onChange={(e) => setNewDiseaseName(e.target.value.slice(0, 120))} className="rounded-lg border bg-white p-2" />
-                                                <select value={newDiseaseCategory} onChange={(e) => setNewDiseaseCategory(e.target.value)} className="rounded-lg border bg-white p-2">
-                                                    <option value="Cardiovascular">Cardiovascular</option>
-                                                    <option value="Metabólica">Metabólica</option>
-                                                    <option value="Osteomuscular">Osteomuscular</option>
-                                                    <option value="Neurológica">Neurológica</option>
-                                                    <option value="Respiratoria">Respiratoria</option>
-                                                    <option value="Otra">Otra</option>
-                                                </select>
+                                        {showNewDiseaseForm && (
+                                            <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-xs">
+                                                <p className="font-bold text-[#102a36]">Agregar enfermedad o condición al catálogo</p>
+                                                <div className="grid gap-2 sm:grid-cols-2">
+                                                    <input placeholder="Nombre (3–120 caracteres) *" value={newDiseaseName} onChange={(e) => setNewDiseaseName(e.target.value.slice(0, 120))} className={inputClass} />
+                                                    <select value={newDiseaseCategory} onChange={(e) => setNewDiseaseCategory(e.target.value)} className={inputClass}>
+                                                        <option value="Cardiovascular">Cardiovascular</option>
+                                                        <option value="Metabólica">Metabólica</option>
+                                                        <option value="Osteomuscular">Osteomuscular</option>
+                                                        <option value="Neurológica">Neurológica</option>
+                                                        <option value="Respiratoria">Respiratoria</option>
+                                                        <option value="Otra">Otra</option>
+                                                    </select>
+                                                </div>
+                                                <input placeholder="Descripción clínica (5–500 caracteres) *" value={newDiseaseDescription} onChange={(e) => setNewDiseaseDescription(e.target.value.slice(0, 500))} className={inputClass} />
+                                                <input placeholder="Restricciones sugeridas separadas por coma (opcional)" value={newDiseaseRestrictions} onChange={(e) => setNewDiseaseRestrictions(e.target.value.slice(0, 500))} className={inputClass} />
+                                                <button type="button" onClick={() => void submitNewDisease()} className="rounded-lg bg-[#0d7377] px-3 py-1.5 font-semibold text-white">Guardar en catálogo</button>
                                             </div>
-                                            <input placeholder="Descripción clínica (5–500 caracteres) *" value={newDiseaseDescription} onChange={(e) => setNewDiseaseDescription(e.target.value.slice(0, 500))} className="w-full rounded-lg border bg-white p-2" />
-                                            <input placeholder="Restricciones sugeridas separadas por coma (opcional)" value={newDiseaseRestrictions} onChange={(e) => setNewDiseaseRestrictions(e.target.value.slice(0, 500))} className="w-full rounded-lg border bg-white p-2" />
-                                            <button type="button" onClick={() => void submitNewDisease()} className="rounded-lg bg-[#0d7377] px-3 py-1.5 font-semibold text-white">Guardar en catálogo</button>
-                                        </div>
-                                    )}
-                                    {diseaseCatalog.length > 0 && (
-                                        <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                            Seleccionar del catálogo de enfermedades (opcional)
-                                            <select
-                                                defaultValue=""
-                                                onChange={(e) => {
-                                                    const found = diseaseCatalog.find((d) => d.id === e.target.value);
-                                                    if (found) {
-                                                        setHistoryType(found.name);
-                                                        if (!historyDescription.trim()) setHistoryDescription(found.description);
-                                                    }
-                                                }}
-                                                className="w-full rounded-lg border bg-white p-2 text-sm font-normal"
-                                            >
-                                                <option value="">Elegir condición del catálogo…</option>
-                                                {diseaseCatalog.map((d) => (
-                                                    <option key={d.id} value={d.id}>{d.category} — {d.name}</option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                    )}
-                                    <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                        Tipo de antecedente (3–80 caracteres) *
-                                        <input required minLength={3} maxLength={80} placeholder="Ej.: Hipertensión, Fractura, Alergia" value={historyType} onChange={(e) => setHistoryType(e.target.value.slice(0, 80))} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                                    </label>
-                                    <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                        Descripción (5–500 caracteres) *
-                                        <textarea required minLength={5} maxLength={500} placeholder="Detalles clínicos relevantes" value={historyDescription} onChange={(e) => setHistoryDescription(e.target.value.slice(0, 500))} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                                    </label>
-                                    <label className="block space-y-1 text-xs font-semibold text-gray-700">
-                                        Fecha *
-                                        <input required type="date" min={selected.birthDate ?? '1900-01-01'} max={new Date().toISOString().slice(0, 10)} value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} className="w-full rounded-lg border p-2 text-sm font-normal" />
-                                    </label>
-                                    <div className="flex gap-2">
-                                        <button disabled={saving} className="rounded-lg bg-[#0d7377] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{editingHistoryId ? 'Guardar cambios' : 'Guardar antecedente'}</button>
-                                        {editingHistoryId && (
-                                            <button type="button" className="rounded-lg border px-4 py-2 text-sm" onClick={() => { setEditingHistoryId(null); setHistoryType(''); setHistoryDescription(''); setHistoryDate(''); }}>
-                                                Cancelar
-                                            </button>
                                         )}
-                                    </div>
-                                </form>
-                            )}
-                        </div>
-                        <section className="space-y-4 border-t border-gray-100 pt-4" aria-labelledby="patient-evolution-heading">
-                            <div>
-                                <h3 id="patient-evolution-heading" className="text-sm font-semibold text-slate-800">Historial y evolución del paciente</h3>
-                                <p className="mt-1 text-xs text-gray-500">Rutinas actuales e históricas, citas registradas y seguimientos de actividad.</p>
+                                        {diseaseCatalog.length > 0 && (
+                                            <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                                                Seleccionar del catálogo de enfermedades (opcional)
+                                                <select
+                                                    defaultValue=""
+                                                    onChange={(e) => {
+                                                        const found = diseaseCatalog.find((d) => d.id === e.target.value);
+                                                        if (found) {
+                                                            setHistoryType(found.name);
+                                                            if (!historyDescription.trim()) setHistoryDescription(found.description);
+                                                        }
+                                                    }}
+                                                    className={inputClass}
+                                                >
+                                                    <option value="">Elegir condición del catálogo…</option>
+                                                    {diseaseCatalog.map((d) => (
+                                                        <option key={d.id} value={d.id}>{d.category} — {d.name}</option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                        )}
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                                                Tipo de antecedente (3–80) *
+                                                <input required minLength={3} maxLength={80} placeholder="Ej.: Hipertensión, Fractura" value={historyType} onChange={(e) => setHistoryType(e.target.value.slice(0, 80))} className={inputClass} />
+                                            </label>
+                                            <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                                                Fecha *
+                                                <input required type="date" min={selected.birthDate ?? '1900-01-01'} max={new Date().toISOString().slice(0, 10)} value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} className={inputClass} />
+                                            </label>
+                                        </div>
+                                        <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                                            Descripción (5–500) *
+                                            <textarea required minLength={5} maxLength={500} rows={2} placeholder="Detalles clínicos relevantes" value={historyDescription} onChange={(e) => setHistoryDescription(e.target.value.slice(0, 500))} className={inputClass} />
+                                        </label>
+                                        <div className="flex gap-2">
+                                            <button disabled={saving} className="rounded-xl bg-[#0d7377] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{editingHistoryId ? 'Guardar cambios' : 'Guardar antecedente'}</button>
+                                            {editingHistoryId && (
+                                                <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600" onClick={() => { setEditingHistoryId(null); setHistoryType(''); setHistoryDescription(''); setHistoryDate(''); }}>
+                                                    Cancelar
+                                                </button>
+                                            )}
+                                        </div>
+                                    </form>
+                                )}
                             </div>
-                            {evolutionLoading ? (
-                                <p role="status" className="text-sm text-gray-600">Cargando evolución clínica…</p>
+                        )}
+
+                        {modalTab === 'evolucion' && (
+                            evolutionLoading ? (
+                                <p role="status" className="text-sm text-slate-500">Cargando evolución clínica…</p>
                             ) : (
                                 <div className="space-y-4">
                                     <EvolutionCharts vitals={patientVitals} sessions={patientSessions} />
 
-                                    <div className="print-break-inside-avoid rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                                         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resumen de cuidado diario</h4>
-                                        <div className="grid gap-2 text-xs sm:grid-cols-2">
-                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                        <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                                            <div className="rounded-xl border border-slate-200 bg-white p-3">
                                                 <p className="font-semibold text-[#102a36]">Últimos signos vitales ({patientVitals.length})</p>
                                                 {patientVitals[0] ? (
                                                     <p className="mt-1 text-slate-600">PA {patientVitals[0].systolic}/{patientVitals[0].diastolic} · FC {patientVitals[0].heartRate} · SpO2 {patientVitals[0].spo2}%</p>
                                                 ) : <p className="mt-1 text-slate-400">Sin registros</p>}
                                             </div>
-                                            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                            <div className="rounded-xl border border-slate-200 bg-white p-3">
                                                 <p className="font-semibold text-[#102a36]">Bitácora de turno ({patientLogs.length})</p>
                                                 {patientLogs[0] ? (
                                                     <p className="mt-1 text-slate-600">Turno {patientLogs[0].shift}: {patientLogs[0].notes.slice(0, 60)}</p>
@@ -724,137 +900,61 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false, isCaregiver = false })
                                         </div>
                                     </div>
 
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Rutinas de ejercicio</h4>
-                                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{patientRoutines.length}</span>
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <div className="space-y-2">
+                                            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Rutinas de ejercicio ({patientRoutines.length})</h4>
+                                            {patientRoutines.length === 0 ? <p className="text-xs text-slate-500">Sin rutinas registradas.</p> : (
+                                                <ul className="space-y-2">
+                                                    {patientRoutines.map((routine) => (
+                                                        <li key={routine.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <span className="font-semibold text-slate-800">{routine.exerciseName}</span>
+                                                                <span className={`rounded-full px-2 py-0.5 font-semibold ${routine.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>{routine.active ? 'Activa' : 'Histórica'}</span>
+                                                            </div>
+                                                            <p className="mt-1 text-slate-600">{routine.frequency}</p>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
                                         </div>
-                                        {patientRoutines.length === 0 ? (
-                                            <p className="text-xs text-gray-500">Sin rutinas de ejercicio registradas para este paciente.</p>
-                                        ) : (
-                                            <ul className="space-y-2">
-                                                {patientRoutines.map((routine) => (
-                                                    <li key={routine.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                                            <span className="font-semibold text-slate-800">{routine.exerciseName} · {routine.category}</span>
-                                                            <span className={`rounded-full px-2 py-0.5 font-semibold ${routine.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
-                                                                {routine.active ? 'Activa' : 'Histórica'}
-                                                            </span>
-                                                        </div>
-                                                        <p className="mt-1 text-slate-600">
-                                                            {routine.frequency}
-                                                            {routine.sets !== null && ` · ${routine.sets} series`}
-                                                            {routine.repetitions !== null && ` · ${routine.repetitions} reps`}
-                                                            {routine.durationMinutes !== null && ` · ${routine.durationMinutes} min`}
-                                                        </p>
-                                                        {routine.notes && <p className="mt-1 text-slate-500">{routine.notes}</p>}
-                                                        <time className="mt-1 block text-[11px] text-slate-400">{new Date(routine.date).toLocaleString()}</time>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Citas y sesiones</h4>
-                                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{patientAppointments.length}</span>
+                                        <div className="space-y-2">
+                                            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Citas ({patientAppointments.length})</h4>
+                                            {patientAppointments.length === 0 ? <p className="text-xs text-slate-500">Sin citas registradas.</p> : (
+                                                <ul className="space-y-2">
+                                                    {patientAppointments.map((appointment) => (
+                                                        <li key={appointment.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <span className="font-semibold text-slate-800">{appointment.item}</span>
+                                                                <span className="rounded-full bg-cyan-50 px-2 py-0.5 font-semibold text-cyan-800">{appointment.notes}</span>
+                                                            </div>
+                                                            <p className="mt-1 text-slate-600">{new Date(appointment.date).toLocaleString('es-CO')}</p>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
                                         </div>
-                                        {patientAppointments.length === 0 ? (
-                                            <p className="text-xs text-gray-500">Sin citas registradas para este paciente.</p>
-                                        ) : (
-                                            <ul className="space-y-2">
-                                                {patientAppointments.map((appointment) => (
-                                                    <li key={appointment.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                                            <span className="font-semibold text-slate-800">{appointment.item}</span>
-                                                            <span className={`rounded-full px-2 py-0.5 font-semibold ${
-                                                                appointment.notes === 'EN_PROGRESO'
-                                                                    ? 'bg-amber-50 text-amber-800'
-                                                                    : appointment.notes === 'COMPLETADA'
-                                                                        ? 'bg-emerald-50 text-emerald-700'
-                                                                        : appointment.notes === 'CANCELADA'
-                                                                            ? 'bg-slate-200 text-slate-600'
-                                                                            : 'bg-cyan-50 text-cyan-800'
-                                                            }`}>
-                                                                {appointment.notes === 'EN_PROGRESO' ? 'EN PROGRESO' : appointment.notes}
-                                                            </span>
-                                                        </div>
-                                                        <p className="mt-1 text-slate-600">
-                                                            {new Date(appointment.date).toLocaleString()}
-                                                            {appointment.professionalName ? ` · ${appointment.professionalName}` : ''}
-                                                        </p>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
                                     </div>
 
                                     {patientFollowUps.length > 0 && (
                                         <div className="space-y-2">
-                                            <div className="flex items-center justify-between">
-                                                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Seguimientos de actividad</h4>
-                                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{patientFollowUps.length}</span>
-                                            </div>
+                                            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Seguimientos de actividad ({patientFollowUps.length})</h4>
                                             <ul className="space-y-2">
                                                 {patientFollowUps.map((followUp) => (
                                                     <li key={followUp.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
                                                         <p className="font-semibold text-slate-800">{followUp.item}</p>
                                                         <p className="mt-1 text-slate-600">{followUp.notes}</p>
-                                                        <time className="mt-1 block text-[11px] text-slate-400">{new Date(followUp.date).toLocaleString()}</time>
                                                     </li>
                                                 ))}
                                             </ul>
                                         </div>
                                     )}
                                 </div>
-                            )}
-                            <ConfirmDialog
-                open={pendingPatientAction !== null}
-                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
-                message={
-                    pendingPatientAction?.action === 'deactivate'
-                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
-                        : pendingPatientAction
-                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
-                            : ''
-                }
-                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
-                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
-                onCancel={() => setPendingPatientAction(null)}
-                onConfirm={() => {
-                    const action = pendingPatientAction;
-                    setPendingPatientAction(null);
-                    if (!action) return;
-                    if (action.action === 'deactivate') void deactivate(action.patient, true);
-                    else void reactivate(action.patient, true);
-                }}
-            />
-        </section>
-                        <ConfirmDialog
-                open={pendingPatientAction !== null}
-                title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
-                message={
-                    pendingPatientAction?.action === 'deactivate'
-                        ? `¿Desactivar a ${pendingPatientAction.patient.fullName}? Sus antecedentes se conservarán y sus citas pendientes serán canceladas.`
-                        : pendingPatientAction
-                            ? `¿Reactivar a ${pendingPatientAction.patient.fullName}? Volverá a aparecer en la lista de pacientes activos.`
-                            : ''
-                }
-                confirmLabel={pendingPatientAction?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
-                tone={pendingPatientAction?.action === 'deactivate' ? 'danger' : 'primary'}
-                onCancel={() => setPendingPatientAction(null)}
-                onConfirm={() => {
-                    const action = pendingPatientAction;
-                    setPendingPatientAction(null);
-                    if (!action) return;
-                    if (action.action === 'deactivate') void deactivate(action.patient, true);
-                    else void reactivate(action.patient, true);
-                }}
-            />
-        </section>}
-                </div>
-            </div>
+                            )
+                        )}
+                    </div>
+                )}
+            </Modal>
+
             <ConfirmDialog
                 open={pendingPatientAction !== null}
                 title={pendingPatientAction?.action === 'deactivate' ? 'Desactivar paciente' : 'Reactivar paciente'}
