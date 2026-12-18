@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
 import {
     assignPatientProfessional,
     endPatientAssignment,
