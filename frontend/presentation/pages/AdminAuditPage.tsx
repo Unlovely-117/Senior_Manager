@@ -10,6 +10,7 @@ const formatDateTime = (value: string): string => {
 export const AdminAuditPage: React.FC = () => {
     const [events, setEvents] = useState<AuditEvent[]>([]);
     const [rlsTables, setRlsTables] = useState<RlsTableStatus[]>([]);
+    const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -57,12 +58,30 @@ export const AdminAuditPage: React.FC = () => {
             </div>
 
             <div className="rounded-[24px] border border-white bg-white/95 p-5 shadow-sm">
-                <h4 className="text-sm font-bold text-[#102a36]">Bitácora de eventos auditados ({events.length})</h4>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <h4 className="text-sm font-bold text-[#102a36]">Bitácora de eventos auditados ({events.length})</h4>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Buscar por acción, entidad o actor…"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:w-72"
+                    />
+                </div>
                 {loading ? <p className="mt-3 text-sm text-slate-500">Cargando eventos…</p> : events.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-500">Aún no hay eventos registrados.</p>
                 ) : (
                     <div className="mt-3 space-y-2">
-                        {events.map((ev) => (
+                        {events
+                            .filter((ev) => {
+                                const term = search.trim().toLowerCase();
+                                if (!term) return true;
+                                return ev.action.toLowerCase().includes(term)
+                                    || ev.entity.toLowerCase().includes(term)
+                                    || ev.actorEmail.toLowerCase().includes(term)
+                                    || ev.summary.toLowerCase().includes(term);
+                            })
+                            .map((ev) => (
                             <div key={ev.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
                                 <div className="flex flex-wrap justify-between gap-2">
                                     <span className="font-bold text-[#102a36]">{ev.action} · {ev.entity}</span>

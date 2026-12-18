@@ -241,6 +241,7 @@ public final class SeniorManageApiServer {
                 }
                 if ("POST".equals(method) && "/api/auth/logout".equals(path)) {
                     sessionRepository.revocar(session.tokenId);
+                    recordAuditEvent(session, "LOGOUT", "AUTH", session.email, "Cierre de sesión");
                     sendMessage(exchange, 200, "Sesión cerrada.");
                     return;
                 }
@@ -1207,6 +1208,7 @@ public final class SeniorManageApiServer {
                             return;
                         }
                         invalidateSessions(email);
+                        recordAuditEvent(session, "DELETE", "USUARIO", email, "Eliminación de profesional, ficha y cuenta");
                         sendMessage(exchange, 200, "Profesional, ficha y cuenta de acceso eliminados.");
                         return;
                     }
@@ -1216,6 +1218,7 @@ public final class SeniorManageApiServer {
                     return;
                 }
                 invalidateSessions(email);
+                recordAuditEvent(session, "DELETE", "USUARIO", email, "Eliminación de usuario");
                 sendMessage(exchange, 200, "Usuario eliminado.");
             } else {
                 sendError(exchange, 405, "Método no permitido.");
@@ -1264,6 +1267,7 @@ public final class SeniorManageApiServer {
             String operation = decode(segments[3]);
             boolean allowed = parseBoolean(required(readForm(exchange), "allowed"));
             permissionManagement.guardarPermisoProfesional(session.role, target, new Permiso(module, operation, allowed));
+            recordAuditEvent(session, "UPDATE", "PERMISOS", target.name() + "/" + module + "/" + operation, "Permiso actualizado a " + allowed);
             sendMessage(exchange, 200, "Permiso actualizado.");
             return;
         }
@@ -1378,11 +1382,11 @@ public final class SeniorManageApiServer {
                 }
                 String reason = boundedTextMinMax(form, "item", 3, 500, "El motivo de la cita");
                 String sql="INSERT INTO citas(id,paciente_id,profesional_id,fecha_hora,motivo,creado_por) VALUES(?,?,?,?::timestamptz,?,?) RETURNING id";
-                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setObject(3,profUuid);q.setString(4,validatedDate);q.setString(5,reason);q.setObject(6,actor);q.executeQuery().close();sendMessage(exchange,201,"Cita creada.");}
+                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setObject(3,profUuid);q.setString(4,validatedDate);q.setString(5,reason);q.setObject(6,actor);q.executeQuery().close();recordAuditEvent(session,"CREATE","CITA",patientId.toString(),"Cita programada para " + validatedDate);sendMessage(exchange,201,"Cita creada.");}
                 catch(SQLException e){throw new PersistenceException("No se pudo crear la cita.",e);}
             } else {
                 String sql="INSERT INTO seguimientos_ejercicios(id,paciente_id,ejercicio,notas,registrado_por) VALUES(?,?,?,?,?)";
-                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setString(3,required(form,"item"));q.setString(4,required(form,"notes"));q.setObject(5,actor);q.executeUpdate();sendMessage(exchange,201,"Ejercicio registrado.");}
+                try(Connection c=jdbcConnections.open();PreparedStatement q=c.prepareStatement(sql)){q.setObject(1,UUID.randomUUID());q.setObject(2,patientId);q.setString(3,required(form,"item"));q.setString(4,required(form,"notes"));q.setObject(5,actor);q.executeUpdate();recordAuditEvent(session,"CREATE","EJERCICIO",patientId.toString(),"Seguimiento de ejercicio registrado");sendMessage(exchange,201,"Ejercicio registrado.");}
                 catch(SQLException e){throw new PersistenceException("No se pudo registrar el ejercicio.",e);}
             }
             return;
@@ -1898,12 +1902,28 @@ public final class SeniorManageApiServer {
                     return;
                 }
                 Map<String, String> form = readForm(exchange);
+                String dataAuth = form.get("dataAuthorization");
+                if (dataAuth != null && !parseBoolean(dataAuth)) {
+                    sendError(exchange, 400, "Debes autorizar el tratamiento de datos personales (Habeas Data - Ley 1581 de 2012) para registrar al paciente.");
+                    return;
+                }
                 try {
                     Paciente created = patientManagement.registrar(required(form, "fullName"), required(form, "document"),
                         optionalDate(form.get("birthDate")), form.get("phone"), form.get("address"), form.get("observations"));
+                    if (dataAuth != null) {
+                        try (Connection c = jdbcConnections.open(); PreparedStatement q = c.prepareStatement(
+                                "UPDATE pacientes SET autorizacion_datos = TRUE, fecha_autorizacion_datos = CURRENT_TIMESTAMP WHERE id = ?")) {
+                            q.setObject(1, created.getId());
+                            q.executeUpdate();
+                        } catch (SQLException ignored) {
+                            // Column added in V11; keep registration compatible if migration hasn't run yet.
+                        }
+                    }
                     if (session.role == Rol.PROFESIONAL) {
                         assignmentManagement.reasignar(created.getId(), session.email);
                     }
+                    recordAuditEvent(session, "CREATE", "PACIENTE", created.getId().toString(),
+                        "Paciente registrado: " + created.getNombreCompleto() + (dataAuth != null ? " (Habeas Data autorizado)" : ""));
                     sendJson(exchange, 201, serializePatient(created));
                 } catch (DocumentoPacienteDuplicadoException duplicate) { sendError(exchange, 409, duplicate.getMessage()); }
                 catch (IllegalStateException duplicate) { sendError(exchange, 409, duplicate.getMessage()); }
@@ -1915,7 +1935,10 @@ public final class SeniorManageApiServer {
                     boolean updated = patientManagement.actualizar(associatedPatient.getId(), required(form, "fullName"), required(form, "document"),
                         optionalDate(form.get("birthDate")), form.get("phone"), form.get("address"), form.get("observations"));
                     if (!updated) sendError(exchange, 404, "Paciente no encontrado.");
-                    else sendJson(exchange, 200, serializePatient(patientManagement.buscar(associatedPatient.getId()).orElseThrow()));
+                    else {
+                        recordAuditEvent(session, "UPDATE", "PACIENTE", associatedPatient.getId().toString(), "Ficha del paciente actualizada");
+                        sendJson(exchange, 200, serializePatient(patientManagement.buscar(associatedPatient.getId()).orElseThrow()));
+                    }
                 } catch (DocumentoPacienteDuplicadoException duplicate) { sendError(exchange, 409, duplicate.getMessage()); }
                 catch (IllegalStateException invalid) { sendError(exchange, 409, invalid.getMessage()); }
             } else if (segments.length == 3 && "estado".equals(segments[2]) && "PATCH".equals(method)) {
@@ -1925,11 +1948,17 @@ public final class SeniorManageApiServer {
                 if (reactivate) {
                     boolean changed = patientManagement.activar(targetPatientId);
                     if (!changed) sendError(exchange, 404, "Paciente no encontrado o ya está activo.");
-                    else sendMessage(exchange, 200, "Paciente reactivado correctamente.");
+                    else {
+                        recordAuditEvent(session, "REACTIVATE", "PACIENTE", targetPatientId.toString(), "Paciente reactivado");
+                        sendMessage(exchange, 200, "Paciente reactivado correctamente.");
+                    }
                 } else {
                     boolean changed = deactivatePatientAndPendingAppointments(targetPatientId);
                     if (!changed) sendError(exchange, 404, "Paciente no encontrado o ya inactivo.");
-                    else sendMessage(exchange, 200, "Paciente desactivado; sus antecedentes se conservan y sus citas pendientes fueron canceladas.");
+                    else {
+                        recordAuditEvent(session, "DEACTIVATE", "PACIENTE", targetPatientId.toString(), "Paciente desactivado y citas pendientes canceladas");
+                        sendMessage(exchange, 200, "Paciente desactivado; sus antecedentes se conservan y sus citas pendientes fueron canceladas.");
+                    }
                 }
             } else if (segments.length == 3 && "antecedentes".equals(segments[2]) && "GET".equals(method)) {
                 sendJson(exchange, 200, serializeAntecedents(historyManagement.listarPorPaciente(associatedPatient.getId())));
@@ -1943,6 +1972,7 @@ public final class SeniorManageApiServer {
                         boundedTextMinMax(form, "type", 3, 80, "El tipo de antecedente"),
                         boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
                         historyDate);
+                    recordAuditEvent(session, "CREATE", "ANTECEDENTE", created.getId().toString(), "Antecedente registrado para paciente " + associatedPatient.getNombreCompleto());
                     sendJson(exchange, 201, serializeAntecedent(created));
                 } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
             }
@@ -1961,7 +1991,10 @@ public final class SeniorManageApiServer {
                     boundedTextMinMax(form, "description", 5, 500, "La descripción del antecedente"),
                     historyDate);
                 if (!updated) sendError(exchange, 404, "Antecedente no encontrado.");
-                else sendJson(exchange, 200, serializeAntecedent(historyManagement.buscar(linkedHistory.getId()).orElseThrow()));
+                else {
+                    recordAuditEvent(session, "UPDATE", "ANTECEDENTE", linkedHistory.getId().toString(), "Antecedente actualizado");
+                    sendJson(exchange, 200, serializeAntecedent(historyManagement.buscar(linkedHistory.getId()).orElseThrow()));
+                }
             } catch (IllegalStateException blocked) { sendError(exchange, 403, blocked.getMessage()); }
         }
     }

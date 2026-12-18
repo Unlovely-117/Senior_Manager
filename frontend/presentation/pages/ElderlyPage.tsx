@@ -104,6 +104,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
     const [editing, setEditing] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [form, setForm] = useState<PatientForm>(emptyPatient);
+    const [dataAuthorization, setDataAuthorization] = useState(false);
     const [formError, setFormError] = useState('');
 
     const [history, setHistory] = useState<PatientHistory[]>([]);
@@ -281,6 +282,7 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
 
     const openCreateModal = () => {
         setForm(emptyPatient);
+        setDataAuthorization(false);
         setFormError('');
         setError('');
         setNotice('');
@@ -304,6 +306,10 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
             setFormError(validationError);
             return;
         }
+        if (mode === 'create' && !dataAuthorization) {
+            setFormError('Debes aceptar la autorización de tratamiento de datos personales (Habeas Data - Ley 1581 de 2012) para registrar al paciente.');
+            return;
+        }
         setSaving(true);
         try {
             if (mode === 'edit' && selected) {
@@ -312,9 +318,10 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                 setEditing(false);
                 setNotice('Ficha del paciente actualizada correctamente.');
             } else {
-                await createPatient(value);
+                await createPatient({ ...value, dataAuthorization: true });
                 setIsCreateModalOpen(false);
                 setForm(emptyPatient);
+                setDataAuthorization(false);
                 setNotice('Paciente registrado correctamente.');
             }
             await reload();
@@ -520,6 +527,20 @@ export const ElderlyPage: FC<Props> = ({ isAdmin = false }) => {
                     className={inputClass}
                 />
             </label>
+            {mode === 'create' && (
+                <label className="flex items-start gap-2.5 rounded-xl border border-teal-200 bg-teal-50/60 p-3 text-xs leading-5 text-slate-700">
+                    <input
+                        type="checkbox"
+                        checked={dataAuthorization}
+                        onChange={(e) => setDataAuthorization(e.target.checked)}
+                        required
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#0d7377]"
+                    />
+                    <span>
+                        <strong>Autorización Habeas Data (Ley 1581 de 2012) *</strong> — Confirmo que el titular o su representante autorizó el tratamiento de datos personales y clínicos para fines de atención geriátrica.
+                    </span>
+                </label>
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                     type="button"
