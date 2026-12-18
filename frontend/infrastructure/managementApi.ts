@@ -288,8 +288,12 @@ export function endPatientAssignment(patientId: string): Promise<PatientAssignme
     return request(`/pacientes/${encodeURIComponent(patientId)}/asignacion`, { method: 'DELETE' });
 }
 
-export function createPatient(values: Omit<Patient, 'id' | 'active'>): Promise<Patient> {
-    return request('/pacientes', { method: 'POST', values: patientForm(values) });
+export function createPatient(values: Omit<Patient, 'id' | 'active'> & { dataAuthorization?: boolean }): Promise<Patient> {
+    const form = patientForm(values);
+    if (values.dataAuthorization !== undefined) {
+        form.dataAuthorization = String(values.dataAuthorization);
+    }
+    return request('/pacientes', { method: 'POST', values: form });
 }
 export function updatePatient(id: string, values: Omit<Patient, 'id' | 'active'>): Promise<Patient> {
     return request(`/pacientes/${encodeURIComponent(id)}`, { method: 'PUT', values: patientForm(values) });
